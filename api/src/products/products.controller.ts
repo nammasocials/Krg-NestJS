@@ -9,7 +9,7 @@ import {
   ApiTags,
 } from "@nestjs/swagger";
 import type { AuthUser } from "../auth/auth-user";
-import { CurrentUser } from "../auth/decorators";
+import { CurrentUser, Roles } from "../auth/decorators";
 import { ParseObjectIdPipe } from "../common/parse-object-id.pipe";
 import { RequestId } from "../common/request-id.middleware";
 import { CreateProductDto } from "./dto/create-product.dto";
@@ -58,6 +58,7 @@ export class ProductsController {
     return (await this.products.update(id, dto, { id: user.id, requestId })).toJSON();
   }
 
+  @Roles("SUPER_ADMIN", "ADMIN")
   @Delete(":id")
   @HttpCode(204)
   @ApiNoContentResponse({ description: "Deleted (soft)." })

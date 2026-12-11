@@ -12,6 +12,7 @@ import { LoginThrottleGuard } from "./login-throttle.guard";
 import { LoginThrottleService } from "./login-throttle.service";
 import { PasswordService } from "./password.service";
 import { RefreshToken, RefreshTokenSchema } from "./refresh-token.schema";
+import { PasswordChangeGuard } from "./password-change.guard";
 import { RolesGuard } from "./roles.guard";
 import { TokenService } from "./token.service";
 
@@ -34,6 +35,7 @@ import { TokenService } from "./token.service";
     // Global guards run in this order: authenticate first, then check roles.
     { provide: APP_GUARD, useClass: JwtAuthGuard },
     { provide: APP_GUARD, useClass: RolesGuard },
+    { provide: APP_GUARD, useClass: PasswordChangeGuard },
   ],
   exports: [MongooseModule, PasswordService, TokenService],
 })

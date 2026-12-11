@@ -409,3 +409,16 @@ Status legend: ⬜ To Do · 🟦 In Progress · ✅ Done
 | US25 | see them on the dashboard | T060 | ✅ |
 | US26 | move the old system's data in and see whether it adds up | T061–T062 | ✅ (synthetic data) |
 | US27 | run the system from containers, with CI and a secret-rotation procedure | T063–T064 | ✅ (not yet run) |
+| US28 | have an encrypted license file with the created and expiry dates, opened by a passphrase | T065 | ✅ |
+| US29 | see the license on a page and have the system turn read-only after expiry | T066 | ✅ |
+| US30 | have user types 1/2/3 and a `userTypes` table from the first deployment; the first super admin is `admin` / `admin` and must change it at first sign-in | T067–T068 | ✅ |
+| US31 | have each user type see and do only what the access matrix allows | T069 | ✅ |
+| US32 | add, edit, deactivate users and reset passwords within my rights | T070 | ✅ |
+| US33 | be made to choose my own password at first sign-in | T071–T072 | ✅ |
+| US34 | see my business name and logo as the site's name and logo (and the plain default before setup) | T073 | ✅ |
+| US35 | set how invoice numbers look | T074 | ✅ |
+| US36 | find business, numbering, license and users in one Settings page with tabs | T075 | ✅ |
+| US37 | work in each module through Overview, List, Add, View and Edit tabs | T076–T077 | ✅ |
+| US38 | see a module overview and switch the list between table and grid | T078–T079 | ✅ |
+| US39 | edit an invoice's notes without touching its tax figures | T080 | ✅ |
+| US40 | know which libraries can export invoices and reports | T081 | ✅ (research) |

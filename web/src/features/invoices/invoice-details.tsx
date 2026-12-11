@@ -11,6 +11,7 @@ import { PageSpinner, Spinner } from "@/components/ui/shared/spinner";
 import { useToast } from "@/components/ui/shared/toast";
 import { ApiError, NetworkError } from "@/lib/api/client";
 import { createInvoicesApi } from "@/lib/api/invoices";
+import { can } from "@/lib/auth/can";
 import { useAuth } from "@/lib/auth/use-auth";
 import { formatDate, formatRupees } from "../products/format";
 import { checkLogoFile, LOGO_ACCEPT } from "../customers/logo-file";
@@ -43,6 +44,9 @@ function Details({ invoice, onChange }: { invoice: Invoice; onChange: (i: Invoic
   const [reasonError, setReasonError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
+  const { user } = useAuth();
+  const mayCancel = can(user?.role, "invoice.cancel");
+  const mayRemoveEway = can(user?.role, "invoice.ewayBillRemove");
   const cancelled = invoice.status === "CANCELLED";
   const intra = invoice.supplyType === "INTRA";
   const t = invoice.totals;
@@ -123,7 +127,7 @@ function Details({ invoice, onChange }: { invoice: Invoice; onChange: (i: Invoic
 
   return (
     <section className="mx-auto max-w-5xl">
-      <Link href="/invoice" className="inline-flex items-center gap-1 rounded text-sm font-medium text-brand-primary hover:underline">
+      <Link href="/invoice/list" className="inline-flex items-center gap-1 rounded text-sm font-medium text-brand-primary hover:underline">
         <ArrowLeft className="size-4" aria-hidden="true" /> Back to invoices
       </Link>
 
@@ -166,7 +170,7 @@ function Details({ invoice, onChange }: { invoice: Invoice; onChange: (i: Invoic
                   {!cancelled && (
                     <>
                       <Button variant="outline" className="h-9 px-3" disabled={busy} onClick={() => fileInput.current?.click()}>Replace</Button>
-                      <Button variant="outline" className="h-9 px-3" disabled={busy} onClick={onRemoveFile}>Remove</Button>
+                      {mayRemoveEway && <Button variant="outline" className="h-9 px-3" disabled={busy} onClick={onRemoveFile}>Remove</Button>}
                     </>
                   )}
                 </>
@@ -230,7 +234,14 @@ function Details({ invoice, onChange }: { invoice: Invoice; onChange: (i: Invoic
           <div className="flex justify-between border-t border-gray-200 pt-2 text-base font-bold"><dt>Total</dt><dd><Money paise={t.grandTotal} /></dd></div>
         </dl>
 
-        {!cancelled && (
+        {invoice.notes && (
+          <div className="mt-4">
+            <h2 className="text-xs font-medium tracking-wide text-gray-500 uppercase">Notes</h2>
+            <p className="mt-1 text-sm break-words whitespace-pre-line text-gray-800">{invoice.notes}</p>
+          </div>
+        )}
+
+        {!cancelled && mayCancel && (
           <div className="mt-6 border-t border-gray-100 pt-5">
             {!cancelling ? (
               <Button variant="destructive" className="h-10 px-4" onClick={() => setCancelling(true)}>Cancel invoice</Button>

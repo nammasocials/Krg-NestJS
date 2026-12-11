@@ -153,7 +153,7 @@ describe("global authentication and roles (mock database)", () => {
 
     it("accepts a valid token and exposes { id, role } to the handler", async () => {
       const res = await get("/guard-test/any", staffToken).expect(200);
-      expect(res.body.data).toEqual({ id: staffId, role: "ADMIN" });
+      expect(res.body.data).toEqual({ id: staffId, role: "ADMIN", mustChangePassword: false });
     });
 
     it("also protects the auth routes that need a session", async () => {
@@ -189,7 +189,7 @@ describe("global authentication and roles (mock database)", () => {
   describe("GET /auth/me", () => {
     it("returns the current user", async () => {
       const res = await get("/auth/me", staffToken).expect(200);
-      expect(res.body.data).toEqual({ id: staffId, username: "staff03", fullName: "Staff Three", role: "ADMIN" });
+      expect(res.body.data).toEqual({ id: staffId, username: "staff03", fullName: "Staff Three", role: "ADMIN", mustChangePassword: false });
       expect(JSON.stringify(res.body)).not.toMatch(/passwordHash/);
     });
 

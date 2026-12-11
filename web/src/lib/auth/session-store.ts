@@ -46,6 +46,15 @@ export function createSessionStore(clientFactory: (hooks: Hooks) => ApiClient = 
       return bootstrapping;
     },
 
+    /** Re-reads the signed-in user (after a username change). */
+    async refreshUser(): Promise<void> {
+      try {
+        set({ status: "authenticated", user: await client.request<SessionUser>("/auth/me") });
+      } catch {
+        /* the next request will show any real problem */
+      }
+    },
+
     /** Resolves with an error message to show, or null on success. */
     async login(username: string, password: string): Promise<string | null> {
       try {
@@ -62,6 +71,25 @@ export function createSessionStore(clientFactory: (hooks: Hooks) => ApiClient = 
           if (err.status === 401) return INVALID_CREDENTIALS_MESSAGE;
           if (err.status === 429) return err.message;
           return GENERIC_LOGIN_ERROR;
+        }
+        return NETWORK_LOGIN_ERROR;
+      }
+    },
+
+    /** Chooses a new password. Resolves with a message to show, or null on success (the session continues, signed in again). */
+    async changePassword(currentPassword: string, newPassword: string): Promise<string | null> {
+      try {
+        const tokens = await client.request<TokenResponse>("/auth/change-password", {
+          method: "POST",
+          body: { currentPassword, newPassword },
+        });
+        client.setAccessToken(tokens.accessToken);
+        set({ status: "authenticated", user: tokens.user });
+        return null;
+      } catch (err) {
+        if (err instanceof ApiError) {
+          const first = (err.data as { errors?: string[] } | undefined)?.errors?.[0];
+          return first ? first.replace(/^\w+ /, "").replace(/^./, (c) => c.toUpperCase()) : err.message;
         }
         return NETWORK_LOGIN_ERROR;
       }

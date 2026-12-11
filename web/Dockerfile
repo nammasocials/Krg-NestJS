@@ -14,7 +14,9 @@ ENV API_BASE_URL=$API_BASE_URL NEXT_TELEMETRY_DISABLED=1
 RUN pnpm --filter web build
 
 FROM node:24-slim
-ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=4000 HOSTNAME=0.0.0.0
+# The page server also reads the public branding (site name and logo) from the API at run time.
+ARG API_BASE_URL=http://api:5000
+ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=4000 HOSTNAME=0.0.0.0 API_BASE_URL=$API_BASE_URL
 WORKDIR /app
 COPY --from=build /repo/web/.next/standalone ./
 COPY --from=build /repo/web/.next/static web/.next/static

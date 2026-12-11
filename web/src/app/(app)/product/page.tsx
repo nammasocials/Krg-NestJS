@@ -1,15 +1,8 @@
 import type { Metadata } from "next";
-import { Suspense } from "react";
-import { PageSpinner } from "@/components/ui/shared/spinner";
-import { ProductList } from "@/features/products/product-list";
+import { ProductsOverviewPage } from "@/features/overview/products-overview";
 
-export const metadata: Metadata = { title: "Products" };
+export const metadata: Metadata = { title: "Products overview" };
 
-export default function ProductsPage() {
-  // The list reads the address bar (?q=&page=&sort=&active=), which needs a Suspense boundary.
-  return (
-    <Suspense fallback={<PageSpinner label="Loading products…" />}>
-      <ProductList />
-    </Suspense>
-  );
+export default function ProductsOverviewRoute() {
+  return <ProductsOverviewPage />;
 }

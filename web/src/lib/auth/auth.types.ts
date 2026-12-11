@@ -1,4 +1,4 @@
-export type Role = "SUPER_ADMIN" | "ADMIN";
+export type Role = "SUPER_ADMIN" | "ADMIN" | "USER";
 
 /** The signed-in user, as returned by POST /auth/login, POST /auth/refresh and GET /auth/me. */
 export interface SessionUser {
@@ -6,6 +6,8 @@ export interface SessionUser {
   username: string;
   fullName: string;
   role: Role;
+  /** True until the person has chosen their own password: the app then only offers /change-password. */
+  mustChangePassword: boolean;
 }
 
 export type AuthStatus = "loading" | "authenticated" | "anonymous";

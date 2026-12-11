@@ -17,13 +17,17 @@ import { SettingsModule } from "./settings/settings.module";
 import { InvoicesModule } from "./invoices/invoices.module";
 import { DashboardModule } from "./dashboard/dashboard.module";
 import { UsersModule } from "./users/users.module";
+import { UserAdminModule } from "./user-admin/user-admin.module";
+import { LicenseModule } from "./license/license.module";
 
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true, validate: validateEnv }),
     DatabaseModule,
+    LicenseModule,
     HealthModule,
     UsersModule,
+    UserAdminModule,
     CustomersModule,
     ProductsModule,
     StockModule,

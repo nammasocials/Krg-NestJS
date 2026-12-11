@@ -14,6 +14,9 @@ import { useAuth } from "@/lib/auth/use-auth";
 import type { CustomerListItem, CustomerPage } from "./customer.types";
 import { CustomerCards } from "./customer-cards";
 import { CustomerTable } from "./customer-table";
+import { CustomerGrid } from "./customer-grid";
+import { ViewToggle } from "@/components/ui/shared/view-toggle";
+import { useViewMode } from "@/lib/view-mode";
 import {
   buildApiSearch,
   buildListSearch,
@@ -123,6 +126,7 @@ export function CustomerList() {
     else setReload((n) => n + 1);
   }
 
+  const [view, setView] = useViewMode();
   const searching = query.q !== "";
   const addButton = (
     <Button nativeButton={false} render={<Link href="/customer/new" />} className="h-10 px-4">
@@ -163,10 +167,16 @@ export function CustomerList() {
   } else {
     body = (
       <>
-        <CustomerTable items={page.items} onDelete={onDelete} busyId={busyId} />
-        <div className="p-3 md:hidden">
-          <CustomerCards items={page.items} onDelete={onDelete} busyId={busyId} />
-        </div>
+        {view === "grid" ? (
+          <CustomerGrid items={page.items} />
+        ) : (
+          <>
+            <CustomerTable items={page.items} onDelete={onDelete} busyId={busyId} />
+            <div className="p-3 md:hidden">
+              <CustomerCards items={page.items} onDelete={onDelete} busyId={busyId} />
+            </div>
+          </>
+        )}
         <Pagination
           page={page.page}
           pageSize={page.pageSize as PageSize}
@@ -184,7 +194,10 @@ export function CustomerList() {
     <section>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-bold text-gray-800">Customers</h1>
-        {addButton}
+        <div className="flex items-center gap-2">
+          <ViewToggle value={view} onChange={setView} />
+          {addButton}
+        </div>
       </div>
 
       <div className="mt-4">

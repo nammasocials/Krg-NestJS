@@ -3,7 +3,7 @@ import { FileInterceptor } from "@nestjs/platform-express";
 import { ApiBearerAuth, ApiBody, ApiConsumes, ApiOkResponse, ApiTags } from "@nestjs/swagger";
 import type { Response } from "express";
 import type { AuthUser } from "../auth/auth-user";
-import { CurrentUser } from "../auth/decorators";
+import { CurrentUser, Roles } from "../auth/decorators";
 import { RequestId } from "../common/request-id.middleware";
 import { BusinessLogoService } from "./business-logo.service";
 import { BusinessProfileService } from "./business-profile.service";
@@ -24,12 +24,14 @@ export class BusinessProfileController {
     return (await this.profiles.get()).toJSON();
   }
 
+  @Roles("SUPER_ADMIN", "ADMIN")
   @Put()
   @ApiOkResponse({ description: "The saved profile (created the first time)." })
   async save(@Body() dto: SaveBusinessProfileDto, @CurrentUser() user: AuthUser, @RequestId() requestId: string) {
     return (await this.profiles.save(dto, { id: user.id, requestId })).toJSON();
   }
 
+  @Roles("SUPER_ADMIN", "ADMIN")
   @Put("logo")
   @UseInterceptors(FileInterceptor("file"))
   @ApiConsumes("multipart/form-data")
@@ -57,6 +59,7 @@ export class BusinessProfileController {
     return new StreamableFile(logo.stream);
   }
 
+  @Roles("SUPER_ADMIN", "ADMIN")
   @Delete("logo")
   @HttpCode(204)
   async removeLogo(@CurrentUser() user: AuthUser, @RequestId() requestId: string): Promise<void> {

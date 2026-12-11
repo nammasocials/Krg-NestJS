@@ -33,7 +33,10 @@ export const envSchema = z
     ARGON2_MEMORY_KIB: z.coerce.number().int().min(8).default(19456),
     ARGON2_TIME_COST: z.coerce.number().int().min(1).default(2),
     ARGON2_PARALLELISM: z.coerce.number().int().min(1).max(16).default(1),
-    // First admin (see seed). The password is optional: if unset, a random one is printed once.
+    // Encrypted license file (created and expiry dates). The passphrase unlocks it.
+    LICENSE_FILE: z.string().min(1).default("license.lic"),
+    LICENSE_PASSPHRASE: z.preprocess(emptyToUndefined, z.string().min(8, "must be at least 8 characters").optional()),
+    // First super admin (see seed): password "admin" with a forced change, unless SEED_ADMIN_PASSWORD is set.
     SEED_ADMIN_USERNAME: z.string().regex(USERNAME_PATTERN, "must be 5-20 letters/digits, starting with a letter").default("admin"),
     SEED_ADMIN_PASSWORD: z.preprocess(emptyToUndefined, z.string().min(8, "must be at least 8 characters").optional()),
     SEED_ADMIN_FULL_NAME: z.string().min(1).default("Administrator"),

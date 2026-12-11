@@ -1,4 +1,5 @@
 import { Loader2 } from "lucide-react";
+import { BrandLogo } from "@/components/layout/brand";
 import { cn } from "@/lib/utils";
 
 const SIZES = { sm: "size-4", md: "size-5", lg: "size-8" } as const;
@@ -42,7 +43,14 @@ export function PageSpinner({
         fullScreen ? "min-h-screen bg-gray-100" : "min-h-[50vh]",
       )}
     >
-      <Spinner size="lg" label={label} />
+      {fullScreen ? (
+        <div className="flex flex-col items-center gap-4">
+          <BrandLogo size={72} />
+          <Spinner size="lg" label={label} />
+        </div>
+      ) : (
+        <Spinner size="lg" label={label} />
+      )}
     </div>
   );
 }

@@ -35,9 +35,9 @@ export class TokenService {
     return createHash("sha256").update(raw).digest("hex");
   }
 
-  async issueAccessToken(user: { id: string; role: Role }): Promise<{ token: string; expiresIn: number }> {
+  async issueAccessToken(user: { id: string; role: Role; mustChangePassword?: boolean }): Promise<{ token: string; expiresIn: number }> {
     const expiresIn = ttlToSeconds(this.config.get("JWT_ACCESS_TTL", { infer: true }));
-    const token = await this.jwt.signAsync({ sub: user.id, role: user.role }, { expiresIn });
+    const token = await this.jwt.signAsync({ sub: user.id, role: user.role, ...(user.mustChangePassword && { pwd: 1 }) }, { expiresIn });
     return { token, expiresIn };
   }
 
@@ -85,6 +85,11 @@ export class TokenService {
 
   async linkReplacement(oldId: Types.ObjectId, newId: Types.ObjectId): Promise<void> {
     await this.refreshTokens.updateOne({ _id: oldId }, { $set: { replacedBy: newId } }).exec();
+  }
+
+  /** Revokes every still-active token of a user (all devices): password changed or reset. */
+  async revokeAllForUser(userId: Types.ObjectId | string): Promise<void> {
+    await this.refreshTokens.updateMany({ userId, revokedAt: null }, { $set: { revokedAt: new Date() } }).exec();
   }
 
   /** Revokes every still-active token of a family (reuse detected, logout, or deactivated user). */

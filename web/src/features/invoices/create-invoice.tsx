@@ -449,7 +449,7 @@ export function CreateInvoice() {
         {formError && <p role="alert" className="rounded-md bg-red-50 p-3 text-sm text-red-800">{formError}</p>}
 
         <div className="flex flex-wrap justify-end gap-3">
-          <Button type="button" variant="outline" className="h-10 px-4" disabled={submitting} onClick={() => router.push("/invoice")}>Cancel</Button>
+          <Button type="button" variant="outline" className="h-10 px-4" disabled={submitting} onClick={() => router.push("/invoice/list")}>Cancel</Button>
           <Button type="submit" className="h-10 px-5" disabled={submitting}>
             {submitting ? <><Spinner size="sm" label={null} /> Saving…</> : "Issue invoice"}
           </Button>

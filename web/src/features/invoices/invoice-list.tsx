@@ -12,6 +12,9 @@ import { useAuth } from "@/lib/auth/use-auth";
 import { formatRupees } from "../products/format";
 import { formatInvoiceDate, statusLabel } from "./format";
 import type { InvoicePage, InvoiceStatus } from "./invoice.types";
+import { InvoiceGrid } from "./invoice-grid";
+import { ViewToggle } from "@/components/ui/shared/view-toggle";
+import { useViewMode } from "@/lib/view-mode";
 
 const PAGE_SIZES = [10, 25, 50] as const;
 
@@ -95,14 +98,18 @@ export function InvoiceList() {
     setPage(1);
   };
   const last = Math.max(data?.totalPages ?? 1, 1);
+  const [view, setView] = useViewMode();
 
   return (
     <section>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-bold text-gray-800">Invoices</h1>
-        <Button nativeButton={false} render={<Link href="/invoice/new" />} className="h-10 px-4">
-          <Plus aria-hidden="true" /> New invoice
-        </Button>
+        <div className="flex items-center gap-2">
+          <ViewToggle value={view} onChange={setView} />
+          <Button nativeButton={false} render={<Link href="/invoice/new" />} className="h-10 px-4">
+            <Plus aria-hidden="true" /> New invoice
+          </Button>
+        </div>
       </div>
 
       <div className="mt-4 grid gap-3 rounded-lg bg-white p-4 shadow-sm sm:grid-cols-2 lg:grid-cols-4">
@@ -158,6 +165,10 @@ export function InvoiceList() {
           </p>
         ) : (
           <>
+            {view === "grid" ? (
+              <InvoiceGrid items={data.items} />
+            ) : (
+              <>
             <div className="hidden overflow-x-auto md:block">
               <table className="w-full text-left text-sm">
                 <thead className="border-b border-gray-200 text-xs tracking-wide text-gray-500 uppercase">
@@ -199,6 +210,8 @@ export function InvoiceList() {
                 </li>
               ))}
             </ul>
+              </>
+            )}
             <div className="flex flex-col gap-3 border-t border-gray-200 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
               <p className="text-sm text-gray-600" aria-live="polite">
                 Page {data.page} of {last} · {data.total} invoice{data.total === 1 ? "" : "s"}

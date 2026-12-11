@@ -103,6 +103,16 @@ describe("business profile (mock database)", () => {
     expect(rows[0]!.changedFields).toEqual(expect.arrayContaining(["invoicePrefix", "invoiceFooter"]));
   });
 
+  it("keeps the default invoice number template, normalises a custom one and refuses bad ones", async () => {
+    expect((await put(valid).expect(200)).body.data.invoiceNumberTemplate).toBe("{PREFIX}/{FY}/{SEQ:5}");
+    expect((await put({ ...valid, invoiceNumberTemplate: "{prefix}-{fys}-{seq:4}" }).expect(200)).body.data.invoiceNumberTemplate).toBe("{PREFIX}-{FYS}-{SEQ:4}");
+    expect((await put(valid).expect(200)).body.data.invoiceNumberTemplate).toBe("{PREFIX}-{FYS}-{SEQ:4}"); // left out = unchanged
+    for (const bad of ["{PREFIX}/{FY}", "{PREFIX}/{SEQ:5}", "{NOPE}/{FY}/{SEQ}", "A B/{FY}/{SEQ}"]) {
+      const res = await put({ ...valid, invoiceNumberTemplate: bad }).expect(400);
+      expect(res.body.data.errors[0]).toMatch(/^invoiceNumberTemplate /);
+    }
+  });
+
   it("saving the same values writes no audit row", async () => {
     await put(valid).expect(200);
     await put(valid).expect(200);
@@ -136,5 +146,22 @@ describe("business profile (mock database)", () => {
     await auth(request(app.getHttpServer()).get(`${URL}/logo`)).expect(404);
     await auth(request(app.getHttpServer()).delete(`${URL}/logo`)).expect(404);
     expect(await logs.countDocuments({ action: "UPDATE" })).toBe(2);
+  });
+
+  it("branding is public: tenant name and logo are readable without signing in", async () => {
+    const branding = () => request(app.getHttpServer()).get("/api/v1/branding");
+    expect((await branding().expect(200)).body.data).toEqual({ tenantName: null, hasLogo: false, logoVersion: null });
+    await request(app.getHttpServer()).get("/api/v1/branding/logo").expect(404);
+
+    await put(valid).expect(200);
+    await auth(request(app.getHttpServer()).put(`${URL}/logo`)).attach("file", png, { filename: "l.png", contentType: "image/png" }).expect(200);
+    const data = (await branding().expect(200)).body.data;
+    expect(data).toMatchObject({ tenantName: "Krg Traders", hasLogo: true });
+    expect(typeof data.logoVersion).toBe("string");
+    const img = await request(app.getHttpServer()).get("/api/v1/branding/logo").expect(200);
+    expect(img.headers["content-type"]).toContain("image/png");
+    await request(app.getHttpServer()).get("/api/v1/branding/logo").set("If-None-Match", img.headers.etag as string).expect(304);
+    // nothing but these three fields is public
+    expect(Object.keys(data).sort()).toEqual(["hasLogo", "logoVersion", "tenantName"]);
   });
 });

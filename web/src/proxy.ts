@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { SESSION_HINT_COOKIE } from "@/lib/auth/session-hint";
 
-const PRIVATE_PREFIXES = ["/dashboard", "/invoice", "/product", "/customer", "/report", "/settings"];
+const PRIVATE_PREFIXES = ["/dashboard", "/invoice", "/product", "/customer", "/report", "/settings", "/change-password"];
 
 const isPrivate = (path: string) => PRIVATE_PREFIXES.some((p) => path === p || path.startsWith(`${p}/`));
 
@@ -31,5 +31,5 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/", "/login", "/dashboard/:path*", "/invoice/:path*", "/product/:path*", "/customer/:path*", "/report/:path*"],
+  matcher: ["/", "/login", "/dashboard/:path*", "/invoice/:path*", "/product/:path*", "/customer/:path*", "/report/:path*", "/settings/:path*", "/change-password"],
 };

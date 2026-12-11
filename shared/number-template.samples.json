@@ -1,0 +1,33 @@
+{
+  "_about": "Samples for the invoice number template rules, read by api/src/invoices/number-template.spec.ts and web/src/features/settings/number-template.test.ts so the two cannot drift apart.",
+  "valid": [
+    "{PREFIX}/{FY}/{SEQ:5}",
+    "{PREFIX}/{FYS}/{SEQ:4}",
+    "{PREFIX}-{FYS}-{SEQ}",
+    "INV/{FY}/{SEQ:6}",
+    "{FYS}/{MM}/{SEQ:3}",
+    "{YYYY}{MM}{FY}{SEQ:1}"
+  ],
+  "invalid": [
+    { "template": "", "why": "empty" },
+    { "template": "{PREFIX}/{FY}", "why": "no {SEQ}" },
+    { "template": "{PREFIX}/{FY}/{SEQ}{SEQ}", "why": "two {SEQ}" },
+    { "template": "{PREFIX}/{SEQ:5}", "why": "no financial-year token" },
+    { "template": "{PREFIX}/{YYYY}/{SEQ:5}", "why": "a calendar year does not restart with the financial year" },
+    { "template": "{PREFIX}/{FY}/{SEQ:0}", "why": "n out of range" },
+    { "template": "{PREFIX}/{FY}/{SEQ:10}", "why": "n out of range" },
+    { "template": "{NAME}/{FY}/{SEQ}", "why": "unknown token" },
+    { "template": "{PREFIX}/{FY:2}/{SEQ}", "why": "only SEQ takes a number" },
+    { "template": "{PREFIX} {FY}/{SEQ}", "why": "space" },
+    { "template": "{PREFIX}_{FY}/{SEQ}", "why": "underscore" },
+    { "template": "{PREFIX}/{FY}/{SEQ", "why": "unclosed token" },
+    { "template": "ABCDEFGHIJABCDEFGHIJABCDEFGHIJABCDEFGHIJ/{FYS}/{SEQ}", "why": "longer than 40" }
+  ],
+  "render": [
+    { "template": "{PREFIX}/{FY}/{SEQ:5}", "prefix": "KRG", "fy": "2026-27", "date": "2026-12-11", "seq": 1, "result": "KRG/2026-27/00001" },
+    { "template": "{PREFIX}/{FYS}/{SEQ:4}", "prefix": "KRG", "fy": "2026-27", "date": "2026-12-11", "seq": 42, "result": "KRG/26-27/0042" },
+    { "template": "{prefix}-{fys}-{seq}", "prefix": "AB", "fy": "2026-27", "date": "2026-12-11", "seq": 7, "result": "AB-26-27-00007" },
+    { "template": "{FYS}/{MM}/{YY}/{SEQ:3}", "prefix": "X1", "fy": "2026-27", "date": "2027-03-05", "seq": 123, "result": "26-27/03/27/123" },
+    { "template": "{PREFIX}/{FY}/{SEQ:2}", "prefix": "KRG", "fy": "2026-27", "date": "2026-04-01", "seq": 12345, "result": "KRG/2026-27/12345" }
+  ]
+}

@@ -207,6 +207,9 @@ importers:
       migrate-mongo:
         specifier: ^14.0.7
         version: 14.0.7(mongodb@7.8.0(socks@2.8.10))
+      mongodb:
+        specifier: ^7.8.0
+        version: 7.8.0(socks@2.8.10)
       mongoose:
         specifier: ^9.11.4
         version: 9.11.4(socks@2.8.10)
@@ -262,9 +265,6 @@ importers:
       jest:
         specifier: ^30.5.2
         version: 30.5.2(@types/node@26.6.6)(supports-color@7.2.0)
-      mongodb:
-        specifier: ^7.8.0
-        version: 7.8.0(socks@2.8.10)
       mongodb-memory-server:
         specifier: ^11.3.0
         version: 11.3.0(socks@2.8.10)(supports-color@7.2.0)

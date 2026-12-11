@@ -1,13 +1,14 @@
-import { Body, Controller, Delete, Get, Headers, HttpCode, Param, Post, Put, Query, Res, StreamableFile, UploadedFile, UseInterceptors } from "@nestjs/common";
+import { Body, Controller, Delete, Get, Headers, HttpCode, Param, Patch, Post, Put, Query, Res, StreamableFile, UploadedFile, UseInterceptors } from "@nestjs/common";
 import { FileInterceptor } from "@nestjs/platform-express";
 import { ApiBearerAuth, ApiBody, ApiConflictResponse, ApiConsumes, ApiCreatedResponse, ApiOkResponse, ApiTags } from "@nestjs/swagger";
 import type { Response } from "express";
 import type { AuthUser } from "../auth/auth-user";
-import { CurrentUser } from "../auth/decorators";
+import { CurrentUser, Roles } from "../auth/decorators";
 import { ParseObjectIdPipe } from "../common/parse-object-id.pipe";
 import { RequestId } from "../common/request-id.middleware";
 import { CancelInvoiceDto } from "./dto/cancel-invoice.dto";
 import { CreateInvoiceDto } from "./dto/create-invoice.dto";
+import { UpdateInvoiceDto } from "./dto/update-invoice.dto";
 import { ListInvoicesQuery } from "./dto/list-invoices.query";
 import { EwayBillService } from "./eway-bill.service";
 import { InvoicesService } from "./invoices.service";
@@ -40,6 +41,18 @@ export class InvoicesController {
     return (await this.invoices.get(id)).toJSON();
   }
 
+  @Patch(":id")
+  @ApiConflictResponse({ description: "INVOICE_CANCELLED." })
+  async update(
+    @Param("id", ParseObjectIdPipe) id: string,
+    @Body() dto: UpdateInvoiceDto,
+    @CurrentUser() user: AuthUser,
+    @RequestId() requestId: string,
+  ) {
+    return (await this.invoices.update(id, dto, { id: user.id, requestId })).toJSON();
+  }
+
+  @Roles("SUPER_ADMIN", "ADMIN")
   @Post(":id/cancel")
   @HttpCode(200)
   @ApiConflictResponse({ description: "INVOICE_ALREADY_CANCELLED." })
@@ -88,6 +101,7 @@ export class InvoicesController {
     return new StreamableFile(file.stream);
   }
 
+  @Roles("SUPER_ADMIN", "ADMIN")
   @Delete(":id/eway-bill")
   @HttpCode(204)
   async removeEwayBill(@Param("id", ParseObjectIdPipe) id: string, @CurrentUser() user: AuthUser, @RequestId() requestId: string): Promise<void> {

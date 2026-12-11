@@ -1,6 +1,7 @@
 import { Prop, Schema, SchemaFactory } from "@nestjs/mongoose";
 import { type HydratedDocument, Types } from "mongoose";
 import { stateCodeOf } from "../customers/gstin";
+import { DEFAULT_NUMBER_TEMPLATE } from "../invoices/number-template";
 
 export const BUSINESS_PROFILE_ID = "businessProfile";
 
@@ -46,6 +47,10 @@ export class BusinessProfile {
 
   @Prop({ required: true, uppercase: true, trim: true, match: /^[A-Z0-9]{2,10}$/ })
   invoicePrefix!: string;
+
+  /** See invoices/number-template.ts. Profiles saved before this field existed read as the default. */
+  @Prop({ default: DEFAULT_NUMBER_TEMPLATE, uppercase: true, trim: true, maxlength: 40 })
+  invoiceNumberTemplate!: string;
 
   @Prop({ trim: true, maxlength: 300 })
   invoiceFooter?: string;

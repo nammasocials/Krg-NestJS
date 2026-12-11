@@ -163,12 +163,12 @@ export function ProductForm(props: Props) {
 
     guard.allowLeave();
     toast.success(props.mode === "create" ? `Added “${current.name}”` : `Saved “${current.name}”`);
-    router.push(props.mode === "create" ? "/product" : `/product/${current.id}`);
+    router.push(props.mode === "create" ? "/product/list" : `/product/${current.id}`);
   }
 
   async function onCancel() {
     if (!(await guard.confirmLeave())) return;
-    router.push(props.mode === "edit" ? `/product/${props.product.id}` : "/product");
+    router.push(props.mode === "edit" ? `/product/${props.product.id}` : "/product/list");
   }
 
   const title = props.mode === "create" ? "Add product" : "Edit product";

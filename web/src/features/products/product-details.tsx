@@ -10,6 +10,7 @@ import { PageSpinner, Spinner } from "@/components/ui/shared/spinner";
 import { useToast } from "@/components/ui/shared/toast";
 import { ApiError, NetworkError } from "@/lib/api/client";
 import { createProductsApi } from "@/lib/api/products";
+import { can } from "@/lib/auth/can";
 import { useAuth } from "@/lib/auth/use-auth";
 import { formatDate, formatGstRate, formatRupees, formatStock, unitName } from "./format";
 import { gstPreview } from "./gst-preview";
@@ -32,7 +33,8 @@ function Details({ product }: { product: Product }) {
   const router = useRouter();
   const toast = useToast();
   const confirm = useConfirm();
-  const { client } = useAuth();
+  const { client, user } = useAuth();
+  const mayDelete = can(user?.role, "product.delete");
   const api = useMemo(() => createProductsApi(client), [client]);
   const [deleting, setDeleting] = useState(false);
 
@@ -64,14 +66,14 @@ function Details({ product }: { product: Product }) {
         return;
       }
     }
-    router.push("/product");
+    router.push("/product/list");
   }
 
   const gst = gstPreview(product.unitPrice, product.gstRate);
   return (
     <section className="mx-auto max-w-3xl">
       <Link
-        href="/product"
+        href="/product/list"
         className="inline-flex items-center gap-1 rounded text-sm font-medium text-brand-primary outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
       >
         <ArrowLeft className="size-4" aria-hidden="true" /> Back to products
@@ -93,10 +95,12 @@ function Details({ product }: { product: Product }) {
               <Button variant="outline" nativeButton={false} render={<Link href={`/product/${product.id}/stock`} />} className="h-10 px-4">
                 <Boxes aria-hidden="true" /> Update stock
               </Button>
-              <Button variant="destructive" className="h-10 px-4" disabled={deleting} onClick={onDelete}>
-                {deleting ? <Spinner size="sm" label={null} /> : <Trash2 aria-hidden="true" />}
-                {deleting ? "Deleting…" : "Delete"}
-              </Button>
+              {mayDelete && (
+                <Button variant="destructive" className="h-10 px-4" disabled={deleting} onClick={onDelete}>
+                  {deleting ? <Spinner size="sm" label={null} /> : <Trash2 aria-hidden="true" />}
+                  {deleting ? "Deleting…" : "Delete"}
+                </Button>
+              )}
             </div>
           </div>
         </div>

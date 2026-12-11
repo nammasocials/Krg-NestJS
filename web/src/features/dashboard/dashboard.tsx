@@ -78,15 +78,15 @@ export function Dashboard() {
       <p className="mt-1 text-sm text-gray-600">Invoice figures are for the financial year {s.financialYear}.</p>
 
       <div className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Tile label="Revenue" value={formatRupees(s.invoices.revenue)} hint="Issued invoices, incl. GST" href="/invoice" />
-        <Tile label="Invoices issued" value={String(s.invoices.issued)} hint={`${s.invoices.issuedToday} today · ${s.invoices.cancelled} cancelled`} href="/invoice" />
-        <Tile label="Customers" value={String(s.customers)} href="/customer" />
-        <Tile label="Products" value={String(s.products.total)} hint={`${s.products.active} active`} href="/product" />
+        <Tile label="Revenue" value={formatRupees(s.invoices.revenue)} hint="Issued invoices, incl. GST" href="/invoice/list" />
+        <Tile label="Invoices issued" value={String(s.invoices.issued)} hint={`${s.invoices.issuedToday} today · ${s.invoices.cancelled} cancelled`} href="/invoice/list" />
+        <Tile label="Customers" value={String(s.customers)} href="/customer/list" />
+        <Tile label="Products" value={String(s.products.total)} hint={`${s.products.active} active`} href="/product/list" />
       </div>
       {(s.products.lowStock > 0 || s.products.outOfStock > 0) && (
         <p role="status" className="mt-3 rounded-md bg-amber-50 p-3 text-sm text-amber-900">
           Stock needs attention: {s.products.outOfStock} product{s.products.outOfStock === 1 ? "" : "s"} out of stock, {s.products.lowStock} running low.{" "}
-          <Link href="/product" className="font-medium underline">Open products</Link>
+          <Link href="/product/list" className="font-medium underline">Open products</Link>
         </p>
       )}
 

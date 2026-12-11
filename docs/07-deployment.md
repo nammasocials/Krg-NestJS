@@ -15,10 +15,28 @@ How to run the system outside a developer machine, keep it safe, and move the ol
 ## 2. First start
 1. Copy `.env.docker.example` to `.env`; fill `MONGO_ROOT_PASSWORD` and `JWT_ACCESS_SECRET` (48+ random characters); set `PUBLIC_URL` to the address people will use.
 2. `docker compose up --build -d`.
-3. First admin: if `SEED_ADMIN_PASSWORD` is empty, a random password is printed once in `docker compose logs api` ("Created first admin"). Sign in, then create staff as needed.
+3. First super admin: user name `SEED_ADMIN_USERNAME` (default `admin`), password `admin` unless `SEED_ADMIN_PASSWORD` is set (then it is used as given). With the default you are sent to the change-password page at first sign-in. Create the license first (§8). Then open Settings → Users and add admins and users; they choose their own password at first sign-in.
 4. Open `PUBLIC_URL`, sign in, fill **Settings → Business details** (invoices are refused with `BUSINESS_PROFILE_MISSING` until then).
 
 For production, replace the root MongoDB user with the two users of doc 03 §7: `krg_migrator` (collections and indexes) for the `migrate` job and `krg_app` (read/write; insert and find only on `stockMovements` and `auditLogs`) for the API, and put each in its own connection string.
+
+## 2a. Windows without Docker: NS Invoice Manager
+For a Windows PC that has no Docker, a small control panel, `NSInvoiceManager.exe`, replaces `start-local.bat`. The site runs on the **Node.js and MongoDB installed on that PC** (nothing is bundled in the exe or the folder, and it needs no Electron).
+
+**Build the folder** (on a machine with the repo, Node 24 and corepack): `powershell -ExecutionPolicy Bypass -File scripts\build-release.ps1`. It produces `release\`: `NSInvoiceManager.exe` (compiled with the `csc.exe` that ships with Windows, no SDK needed), `app\api` (production build with its production packages) and `app\web` (Next.js standalone build, flattened so it does not depend on the build machine's pnpm links). If the build stops once on the Next.js security notice, run it again. `release\data` is kept between builds.
+
+**On the target PC:** install Node.js 24+ and MongoDB Community Server (the MSI is fine; its Windows service is not used), copy the `release` folder (for example to `C:\NSInvoiceManager`; it must be a folder the user can write to) and run `NSInvoiceManager.exe`. It needs no administrator rights.
+
+| Tab | What it does |
+|---|---|
+| **Setup** | Finds `node.exe` and `mongod.exe` (Browse if elsewhere; links to the downloads). **First-time setup** starts MongoDB as a one-node replica set on port 27018 (data in `data\mongo`, so it never clashes with another MongoDB), runs the migrations and creates the first super admin `admin` / `admin`. |
+| **License** | Passphrase (masked, in memory only), expiry date picker. **Check license** opens the file and shows created date, expiry and days left; **Create license** (passphrase typed twice) when the file is missing; **Change expiry** to renew. |
+| **Admin** | **Reset ALL super admin passwords to admin**, or reset one named user. Enabled only after the license has been opened with the right passphrase, so only the license holder can do it. The person must choose a new password at the next sign-in and is signed out everywhere. |
+| **Run** | **Start site** needs an opened license (an expired one asks to continue read-only). It starts MongoDB if needed, runs migrations and seed, starts the API (5000) and the web app (4000), waits until both answer, then opens the browser. Shows the status of each part, the site link (http://localhost:4000) with **Open** and **Copy**, and **Stop**. Log lines are also written to `data\logs`. |
+
+Files it keeps in `data\` next to the exe: `settings.ini` (generated JWT secret, ports; **keep private**), `license.lic`, `mongo\`, `uploads\`, `logs\`. Back up `mongo` (or use `mongodump`) and `uploads` together. `settings.ini` also accepts `WebPort`, `MongoPort`, `NodePath`, `MongodPath` and `MongoUri` (your own replica-set MongoDB; then the manager does not start one).
+
+**Limits:** the API port is fixed at 5000 (the web app is built to forward `/api` there). Closing the window stops the site; it is not a Windows service. The site is meant to be opened as `http://localhost:4000` on that PC (production cookies are marked Secure, which browsers accept on localhost only). The exe is not code-signed, so Windows SmartScreen may warn. `start-local.bat` stays as the developer launcher (it runs the dev servers from the repo).
 
 ## 3. Releases
 - CI (`.github/workflows/ci.yml`): lint, typecheck, tests and build for the API and the web app, then both images.
@@ -42,9 +60,36 @@ Test a restore on another machine at least once before go-live.
 ## 6. Moving the old data
 See [`api/etl/README.md`](../api/etl/README.md): export six tables from SQL Server with `api/etl/export-legacy.sql`, run `db:import --dry-run`, read the report (rejected rows, warnings, reconciliation), fix the source data or accept, then import into the empty database. Old audit tables, activity log and request logs are archived (CSV), not migrated.
 
-Go-live checklist: dry run clean or every difference explained · import done · stock differences corrected by adjustments · business profile saved · one invoice issued and cancelled as a smoke test (then the test invoice is left as it is: invoices are never deleted) · backup taken and restore tested · TLS and `TRUST_PROXY` set · default admin password changed.
+Go-live checklist: dry run clean or every difference explained · import done · stock differences corrected by adjustments · business profile saved · one invoice issued and cancelled as a smoke test (then the test invoice is left as it is: invoices are never deleted) · backup taken and restore tested · TLS and `TRUST_PROXY` set · the license created and the default `admin` password changed.
 
 ## 7. Known limits
 - Login rate limiting is in memory: run **one** API instance (or move the counters to a shared store first).
 - Files are on local disk (`StorageService` hides this; moving to S3-compatible storage later does not change callers). A clean-up job for files stuck `PENDING`/`ORPHANED` is not built yet; they cost only disk space.
 - No PDF invoice yet (waiting for the agreed structure); the invoice details page is the on-screen invoice.
+- The license file can be re-created by anyone who knows its passphrase (see §8).
+
+## 8. License
+**What it is:** `license.lic`, an encrypted text file (AES-256-GCM, key from your passphrase). Inside: created date and expiry date. Nothing else. It is git-ignored.
+
+**Create it (once per deployment)** on any machine with the API built:
+```powershell
+corepack pnpm --filter api build
+$env:LICENSE_FILE = "C:\path\to\license\license.lic"
+corepack pnpm --filter api license:create      # asks passphrase and expiry date (YYYY-MM-DD)
+corepack pnpm --filter api license:show        # prints created and expiry dates and the status
+```
+`start-local.bat` does the same for the local test setup and asks for the passphrase on every run.
+
+**Run with it:** the API needs `LICENSE_FILE` and `LICENSE_PASSPHRASE`. In Docker, put `license.lic` in the folder named by `LICENSE_DIR` (default `./license`, mounted read-only) and the passphrase in `.env` (or a Docker/Compose secret). Without a valid license the API refuses to start in real mode.
+
+**Passwords are not in the license.** Everyone, super admins included, has a password in the database and changes their own under Settings → My account. A super admin can reset anyone's password in Settings → Users. If the only super admin forgot theirs, `start-local.bat` offers to reset every super admin to `admin` (or one named user); elsewhere run `RESET_USER=<name>` (or `RESET_ALL_SUPER_ADMINS=1`) with `MONGODB_URI=<uri>` and `node api/reset-admin.cjs`.
+
+**Renew / change the expiry:** `corepack pnpm --filter api license:renew` (asks for the new date, which must be after today; created date stays) and restart the API. `license:show` also prints the status and exits with code 3 when the license is expired. `start-local.bat` uses these: with no license file it creates one, with an expired license it asks for a new expiry date first, and on every run it offers 1 keep, 2 change the expiry date; it then offers to reset all super admins (y/N) or one named user to `admin`. `db:seed` creates the first super admin (`admin` / `admin`) and also adds the named super admin when other users exist but that name does not. To change the passphrase itself, create a new file with `license:create --force`.
+
+**Expiry:** valid through the end of the expiry day (India time). Afterwards the system is **read-only**: signing in, viewing and reading work; every create / change / cancel returns 403 `LICENSE_EXPIRED`. Settings → License shows the status for everyone; "Expiring" appears 30 days before.
+
+**Limits:** the clock of the server decides expiry. Anyone with the passphrase can write a new file with any expiry, so keep the passphrase to the license issuer; signed (asymmetric) licenses would be needed to prevent that. Losing the passphrase means creating a new license; nothing in the database depends on it. Mock mode (`DB_MODE=mock`) with no file uses a development stand-in (expiry 2099); never use it for real data.
+
+## 9. First sign-in rules
+Local test runs (`start-local.bat`): sign in as `admin` / `admin` and choose a new password at once. If super admin passwords are lost, answer `y` to "Reset ALL super admin passwords to admin?" at the next run (or type one user name at the next prompt). Both reset to `admin` and force a new password again.
+Admins and users created in Settings → Users (or reset by an admin) get a temporary password and must choose their own before anything else works. The same applies to the seeded `admin` / `admin` super admin and to a password reset by someone else.

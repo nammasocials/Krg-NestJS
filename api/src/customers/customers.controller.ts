@@ -11,7 +11,7 @@ import {
 import { ParseObjectIdPipe } from "../common/parse-object-id.pipe";
 import { RequestId } from "../common/request-id.middleware";
 import type { AuthUser } from "../auth/auth-user";
-import { CurrentUser } from "../auth/decorators";
+import { CurrentUser, Roles } from "../auth/decorators";
 import { CustomersService } from "./customers.service";
 import { CreateCustomerDto } from "./dto/create-customer.dto";
 import { UpdateCustomerDto } from "./dto/update-customer.dto";
@@ -50,6 +50,7 @@ export class CustomersController {
     return (await this.customers.update(id, dto, { id: user.id, requestId })).toJSON();
   }
 
+  @Roles("SUPER_ADMIN", "ADMIN")
   @Delete(":id")
   @HttpCode(204)
   @ApiNoContentResponse({ description: "Deleted (soft)." })

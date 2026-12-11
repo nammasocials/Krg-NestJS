@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
-import { InvoiceList } from "@/features/invoices/invoice-list";
+import { InvoicesOverviewPage } from "@/features/overview/invoices-overview";
 
-export const metadata: Metadata = { title: "Invoices" };
+export const metadata: Metadata = { title: "Invoices overview" };
 
-export default function InvoicesPage() {
-  return <InvoiceList />;
+export default function InvoicesOverviewRoute() {
+  return <InvoicesOverviewPage />;
 }

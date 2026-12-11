@@ -36,7 +36,7 @@ describe("business schema", () => {
     });
   });
   it("isUnchanged compares with what is saved", () => {
-    const saved = { name: "Krg Traders", gstin: "29AAPFU0939F1ZR", stateCode: "29", address: "12 Market Road", invoicePrefix: "KRG" };
+    const saved = { name: "Krg Traders", gstin: "29AAPFU0939F1ZR", stateCode: "29", address: "12 Market Road", invoicePrefix: "KRG", invoiceNumberTemplate: "{PREFIX}/{FY}/{SEQ:5}" };
     expect(isUnchanged(saved, toFormValues(saved))).toBe(true);
     expect(isUnchanged(saved, { ...toFormValues(saved), invoicePrefix: "ABC" })).toBe(false);
   });

@@ -33,6 +33,8 @@ describe("mapUser", () => {
   const row = { UserCode: "u1", Username: "Anand", Password: hash.toUpperCase(), FullName: " Krg Admin ", UserType: 2, CreatedOn: "2026-01-01T10:00:00" };
   it("maps role and keeps the hash as a legacy hash", () =>
     expect(mapUser(row)).toMatchObject({ ok: true, value: { username: "Anand", passwordHash: `sha512$${hash}`, role: "ADMIN", fullName: "Krg Admin", legacyId: "u1" } }));
+  it("keeps no hash for a legacy super admin (the license password is used instead)", () =>
+    expect(mapUser({ ...row, UserType: 1 })).toMatchObject({ ok: true, value: { role: "SUPER_ADMIN", passwordHash: "" } }));
   it.each([["short name", { Username: "Bob" }], ["bad hash", { Password: "abc" }], ["bad type", { UserType: 9 }]])("rejects %s", (_n, patch) =>
     expect(mapUser({ ...row, ...patch }).ok).toBe(false));
 });

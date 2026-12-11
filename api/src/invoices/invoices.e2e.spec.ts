@@ -148,6 +148,16 @@ describe("invoices (mock database)", () => {
       expect(second.invoiceNo).toBe(`ABC/${financialYearOf(todayIst())}/00002`);
     });
 
+    it("a changed number template applies from the next invoice and the sequence carries on", async () => {
+      const before = (await invoice(same, [{ productId: pen, quantity: 1 }]).expect(201)).body.data.invoiceNo as string;
+      const seq = Number(before.split("/").pop());
+      await auth(request(app.getHttpServer()).put(`${API}/settings/business-profile`)).send({ ...PROFILE, invoiceNumberTemplate: "{prefix}-{FYS}-{SEQ:4}" }).expect(200);
+      const next = (await invoice(same, [{ productId: pen, quantity: 1 }]).expect(201)).body.data.invoiceNo as string;
+      const fy = financialYearOf(todayIst());
+      expect(next).toBe(`KRG-${fy.slice(2, 4)}-${fy.slice(5)}-${String(seq + 1).padStart(4, "0")}`);
+      await auth(request(app.getHttpServer()).put(`${API}/settings/business-profile`)).send(PROFILE).expect(200); // back to the default
+    });
+
     it("copies prices: a later product edit does not change an issued invoice", async () => {
       const id = (await invoice(same, [{ productId: pen, quantity: 1 }]).expect(201)).body.data.id;
       await auth(request(app.getHttpServer()).patch(`${API}/products/${pen}`)).send({ unitPrice: 9999 }).expect(200);
@@ -229,6 +239,37 @@ describe("invoices (mock database)", () => {
       const nos = (await invoices.find({}).lean()).map((i) => i.invoiceNo).sort();
       expect(nos.map((n) => Number(n.split("/")[2]))).toEqual([1, 2, 3]);
     }, 60_000);
+  });
+
+  describe("edit (notes only)", () => {
+    const patch = (id: string, body: object) => auth(request(app.getHttpServer()).patch(`${API}/invoices/${id}`)).send(body);
+
+    it("saves notes, clears them, audits once per real change, and never touches lines or totals", async () => {
+      const issued = (await invoice(same, [{ productId: pen, quantity: 2 }]).expect(201)).body.data;
+      const res = await patch(issued.id, { notes: "  Deliver to the Mysuru branch  " }).expect(200);
+      expect(res.body.data.notes).toBe("Deliver to the Mysuru branch");
+      expect(res.body.data.totals).toEqual(issued.totals);
+      expect(res.body.data.invoiceNo).toBe(issued.invoiceNo);
+
+      const count = () => logs.countDocuments({ entityId: issued.id, action: "UPDATE" });
+      expect(await count()).toBe(1);
+      await patch(issued.id, { notes: "Deliver to the Mysuru branch" }).expect(200); // same text: no new row
+      expect(await count()).toBe(1);
+      expect((await patch(issued.id, { notes: "" }).expect(200)).body.data.notes).toBeUndefined();
+      expect(await count()).toBe(2);
+    });
+
+    it("refuses fields that are locked, long notes, a cancelled invoice and unknown ids", async () => {
+      const issued = (await invoice(same, [{ productId: pen, quantity: 1 }]).expect(201)).body.data;
+      for (const body of [{ items: [] }, { totals: { grandTotal: 1 } }, { invoiceNo: "X/1" }, { status: "ISSUED" }]) {
+        await patch(issued.id, body).expect(400);
+      }
+      await patch(issued.id, { notes: "x".repeat(301) }).expect(400);
+      await auth(request(app.getHttpServer()).post(`${API}/invoices/${issued.id}/cancel`)).send({ reason: "Test cancel" }).expect(200);
+      const res = await patch(issued.id, { notes: "late" }).expect(409);
+      expect(res.body.code).toBe("INVOICE_CANCELLED");
+      await patch("64b7f0c2a1b2c3d4e5f60718", { notes: "x" }).expect(404);
+    });
   });
 
   describe("cancel", () => {

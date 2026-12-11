@@ -7,3 +7,9 @@ api/.data/
 *.log
 .DS_Store
 *.tsbuildinfo
+.mongo-data/
+mongodb-zip/
+license.lic
+*.lic
+release/
+manager/*.exe

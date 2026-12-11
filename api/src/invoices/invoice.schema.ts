@@ -88,6 +88,8 @@ export class Invoice {
   @Prop() cancelledAt?: Date;
   @Prop({ type: Types.ObjectId }) cancelledBy?: Types.ObjectId;
   @Prop({ trim: true, maxlength: 300 }) cancelReason?: string;
+  /** Free text shown under the footer; the one thing besides the e-way bill that can be edited after issue. */
+  @Prop({ trim: true, maxlength: 300 }) notes?: string;
   /** `InvoiceCode` of the old system, kept for the data migration. */
   @Prop() legacyId?: string;
   @Prop({ type: Types.ObjectId }) createdBy?: Types.ObjectId;

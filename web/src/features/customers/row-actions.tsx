@@ -1,6 +1,10 @@
+"use client";
+
 import Link from "next/link";
 import { Eye, Pencil, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/shared/button";
+import { can } from "@/lib/auth/can";
+import { useAuth } from "@/lib/auth/use-auth";
 import type { CustomerListItem } from "./customer.types";
 
 export interface RowActionHandlers {
@@ -14,6 +18,8 @@ export interface RowActionHandlers {
 export function RowActions({ customer, onDelete, busyId, compact = false }: RowActionHandlers & { customer: CustomerListItem; compact?: boolean }) {
   const label = compact ? "hidden lg:inline" : "";
   const busy = busyId === customer.id;
+  const { user } = useAuth();
+  const mayDelete = can(user?.role, "customer.delete");
   return (
     <div className="flex flex-wrap items-center gap-1.5">
       <Button
@@ -32,15 +38,17 @@ export function RowActions({ customer, onDelete, busyId, compact = false }: RowA
       >
         <Pencil aria-hidden="true" /> <span className={label}>Edit</span>
       </Button>
-      <Button
-        variant="destructive"
-        size="sm"
-        disabled={busy}
-        aria-label={`Delete ${customer.name}`}
-        onClick={() => onDelete(customer)}
-      >
-        <Trash2 aria-hidden="true" /> <span className={label}>Delete</span>
-      </Button>
+      {mayDelete && (
+        <Button
+          variant="destructive"
+          size="sm"
+          disabled={busy}
+          aria-label={`Delete ${customer.name}`}
+          onClick={() => onDelete(customer)}
+        >
+          <Trash2 aria-hidden="true" /> <span className={label}>Delete</span>
+        </Button>
+      )}
     </div>
   );
 }

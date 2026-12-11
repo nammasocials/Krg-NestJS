@@ -13,6 +13,8 @@ export function MainNav() {
   const pathname = usePathname();
   const { user } = useAuth();
 
+  if (user?.mustChangePassword) return null; // only the change-password page is open until then
+
   return (
     <nav aria-label="Main" className="hidden md:block">
       <ul className="flex items-center gap-1 lg:gap-2 xl:gap-6">

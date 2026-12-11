@@ -32,7 +32,7 @@ export class JwtAuthGuard implements CanActivate {
       if (typeof payload.sub !== "string" || !ROLES.includes(payload.role as (typeof ROLES)[number])) {
         throw new Error("unexpected token payload");
       }
-      request.user = { id: payload.sub, role: payload.role as (typeof ROLES)[number] };
+      request.user = { id: payload.sub, role: payload.role as (typeof ROLES)[number], mustChangePassword: payload.pwd === 1 };
       return true;
     } catch {
       throw new UnauthorizedException(AUTH_REQUIRED);
@@ -40,7 +40,7 @@ export class JwtAuthGuard implements CanActivate {
   }
 
   /** Current secret first; during a secret rotation the previous one is also accepted (never used for signing). */
-  private async verify(token: string): Promise<{ sub?: unknown; role?: unknown }> {
+  private async verify(token: string): Promise<{ sub?: unknown; role?: unknown; pwd?: unknown }> {
     const options = { algorithms: ["HS256" as const] };
     try {
       return await this.jwt.verifyAsync(token, options);

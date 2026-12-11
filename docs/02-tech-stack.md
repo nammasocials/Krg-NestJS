@@ -41,7 +41,9 @@ Consequences worth knowing up front (details in §6 and doc 03):
 | Validation | **class-validator + class-transformer** via global `ValidationPipe` (whitelist, forbidNonWhitelisted) | |
 | Config | `@nestjs/config` + schema validation (Joi/Zod) | Fail fast on missing env. No secrets in repo. |
 | Auth | `@nestjs/jwt` + `passport-jwt`; **argon2id** | 15-min access token + rotating refresh token (HttpOnly, `Secure`, `SameSite`) stored hashed; legacy SHA-512 verified once then re-hashed. |
-| Authorization | Guards + `@Roles()` (RBAC) | `SUPER_ADMIN`, `ADMIN` — actually enforced. |
+| Authorization | Guards + `@Roles()` (RBAC) | User types 1 `SUPER_ADMIN`, 2 `ADMIN`, 3 `USER`; matrix in doc 03 §7.1. A global `PasswordChangeGuard` forces a new password at first sign-in; a global `LicenseGuard` makes the system read-only after the license expires. |
+| License | Node `crypto` only: **AES-256-GCM**, key from the passphrase with **scrypt** (N=2^15, r=8, p=1) | File `license.lic` = header line + base64 of salt\|iv\|tag\|ciphertext of `{createdAt, expiresAt}`. Created and renewed with `pnpm --filter api license:create \| license:show \| license:renew`. See doc 07 §8. |
+| Exports | Not chosen yet | Options and recommendation: [08-export-options.md](08-export-options.md). |
 | Uploads | `multer` + `file-type` magic-byte check + size limit; `sharp` to normalise/thumbnail | Replaces `System.Drawing`. |
 | File storage | `StorageService` interface → **LocalDiskStorage** | Root directory from env, **outside** the repo and outside any web-served folder; files served only through an authenticated API endpoint. Files named by content hash. |
 | API docs | `@nestjs/swagger` (OpenAPI) | |

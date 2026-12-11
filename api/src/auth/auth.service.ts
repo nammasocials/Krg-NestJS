@@ -1,8 +1,9 @@
-import { Injectable, UnauthorizedException } from "@nestjs/common";
+import { BadRequestException, Injectable, UnauthorizedException } from "@nestjs/common";
 import { randomBytes } from "node:crypto";
 import type { Role } from "../users/roles";
 import type { UserDocument } from "../users/user.schema";
 import { UsersService } from "../users/users.service";
+import type { ChangePasswordDto } from "./dto/change-password.dto";
 import type { LoginDto } from "./dto/login.dto";
 import { AUTH_REQUIRED } from "./jwt-auth.guard";
 import { LoginThrottleService } from "./login-throttle.service";
@@ -17,6 +18,8 @@ export interface SessionUser {
   username: string;
   fullName: string;
   role: Role;
+  /** True until the person has chosen their own password (then the app only offers the change-password page). */
+  mustChangePassword: boolean;
 }
 
 export interface LoginResult {
@@ -25,6 +28,17 @@ export interface LoginResult {
   user: SessionUser;
   refresh: IssuedRefreshToken;
 }
+
+/** Everyone, super admins included, must choose their own password after it was set by someone else (or is the default). */
+const mustChange = (user: UserDocument) => user.mustChangePassword;
+
+const sessionUserOf = (user: UserDocument): SessionUser => ({
+  id: user.id,
+  username: user.username,
+  fullName: user.fullName,
+  role: user.role,
+  mustChangePassword: mustChange(user),
+});
 
 @Injectable()
 export class AuthService {
@@ -43,9 +57,12 @@ export class AuthService {
     const user = await this.users.findByUsername(dto.username, true);
 
     // One failure path for unknown user, wrong password and inactive account: no user enumeration.
-    const stored = user?.passwordHash ?? (await this.getDummyHash());
+    // The argon2 work is always done (against a dummy hash for an unknown name) so the response time does not
+    // reveal which usernames exist. An empty stored hash can never match.
+    const stored = user?.passwordHash || (await this.getDummyHash());
     const result = await this.passwords.verify(dto.password, stored);
-    if (!user || !result.valid || !user.isActive) throw new UnauthorizedException(INVALID_CREDENTIALS);
+    const valid = !!user?.passwordHash && result.valid;
+    if (!user || !valid || !user.isActive) throw new UnauthorizedException(INVALID_CREDENTIALS);
     this.throttle.recordSuccess(dto.username, ip);
 
     const upgradedHash = result.needsRehash ? await this.passwords.hash(dto.password) : undefined;
@@ -84,7 +101,28 @@ export class AuthService {
   async me(userId: string): Promise<SessionUser> {
     const user = await this.users.findById(userId);
     if (!user || !user.isActive) throw new UnauthorizedException(AUTH_REQUIRED);
-    return { id: user.id, username: user.username, fullName: user.fullName, role: user.role };
+    return sessionUserOf(user);
+  }
+
+  /**
+   * Sets the person's own password. Used for the forced first-login change and any later change.
+   * All other devices are signed out; a fresh session for this one is returned.
+   */
+  async changePassword(userId: string, dto: ChangePasswordDto, meta: ClientMeta): Promise<LoginResult> {
+    const user = await this.users.findByIdWithHash(userId);
+    if (!user || !user.isActive) throw new UnauthorizedException(AUTH_REQUIRED);
+    const current = await this.passwords.verify(dto.currentPassword, user.passwordHash || (await this.getDummyHash()));
+    if (!current.valid) throw new UnauthorizedException("Current password is wrong");
+    if (dto.newPassword === dto.currentPassword) throw new BadRequestException("New password must be different from the current one");
+    if (dto.newPassword.toLowerCase().includes(user.username.toLowerCase())) {
+      throw new BadRequestException("New password must not contain your username");
+    }
+
+    await this.users.setPassword(user.id, await this.passwords.hash(dto.newPassword), { mustChange: false });
+    await this.tokens.revokeAllForUser(user._id);
+    const fresh = await this.users.findById(user.id);
+    const refresh = await this.tokens.issueRefreshToken(user._id, meta);
+    return this.startSession(fresh as UserDocument, refresh);
   }
 
   /** Ends the session on this device. Never fails: an unknown or missing token is simply already signed out. */
@@ -95,11 +133,11 @@ export class AuthService {
   }
 
   private async startSession(user: UserDocument, refresh: IssuedRefreshToken): Promise<LoginResult> {
-    const access = await this.tokens.issueAccessToken({ id: user.id, role: user.role });
+    const access = await this.tokens.issueAccessToken({ id: user.id, role: user.role, mustChangePassword: mustChange(user) });
     return {
       accessToken: access.token,
       expiresIn: access.expiresIn,
-      user: { id: user.id, username: user.username, fullName: user.fullName, role: user.role },
+      user: sessionUserOf(user),
       refresh,
     };
   }

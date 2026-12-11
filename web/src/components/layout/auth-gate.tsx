@@ -20,6 +20,12 @@ export function AuthGate({ children }: { children: ReactNode }) {
     else router.replace(`/login?next=${encodeURIComponent(`${pathname}${window.location.search}`)}`);
   }, [status, reason, pathname, router]);
 
+  // Someone who has not chosen their own password yet can only see the change-password page.
+  const mustChange = status === "authenticated" && !!user?.mustChangePassword;
+  useEffect(() => {
+    if (mustChange && pathname !== "/change-password") router.replace("/change-password");
+  }, [mustChange, pathname, router]);
+
   // A page restored from the back/forward cache is checked again instead of trusted.
   useEffect(() => {
     const onShow = (e: PageTransitionEvent) => {
@@ -31,6 +37,10 @@ export function AuthGate({ children }: { children: ReactNode }) {
 
   if (status !== "authenticated") {
     return <PageSpinner fullScreen label="Checking your session…" />;
+  }
+
+  if (mustChange && pathname !== "/change-password") {
+    return <PageSpinner fullScreen label="Opening the change-password page…" />;
   }
 
   if (!canAccess(NAV_ITEMS, pathname, user?.role)) {

@@ -7,6 +7,7 @@ import type { AuthUser } from "./auth-user";
 import { AuthService, type LoginResult } from "./auth.service";
 import { CurrentUser, Public } from "./decorators";
 import { LoginThrottleGuard } from "./login-throttle.guard";
+import { ChangePasswordDto } from "./dto/change-password.dto";
 import { LoginDto } from "./dto/login.dto";
 import { REFRESH_COOKIE, clearRefreshCookieOptions, refreshCookieOptions } from "./refresh-cookie";
 
@@ -63,6 +64,14 @@ export class AuthController {
     const raw = (req.cookies as Record<string, string | undefined> | undefined)?.[REFRESH_COOKIE];
     await this.auth.logout(raw);
     res.clearCookie(REFRESH_COOKIE, clearRefreshCookieOptions(this.production));
+  }
+
+  @Post("change-password")
+  @ApiBearerAuth()
+  @HttpCode(200)
+  @ApiOperation({ summary: "Choose a new password (forced at first sign-in); signs out other devices and returns a new session" })
+  async changePassword(@Body() dto: ChangePasswordDto, @CurrentUser() user: AuthUser, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
+    return this.startSession(res, await this.auth.changePassword(user.id, dto, this.meta(req)));
   }
 
   @Get("me")

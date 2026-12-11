@@ -122,12 +122,18 @@ Types: `str`, `int` (integer), `num`, `bool`, `Date`, `ObjectId`. "Req" = requir
 | Field | Type | Rules |
 |---|---|---|
 | username | str | Req, **unique, case-insensitive** (index with collation `{locale:'en', strength:2}`) |
-| passwordHash | str | argon2id; legacy hashes stored as `sha512$<hex>` and upgraded at next successful login |
+| passwordHash | str | argon2id. **Every user type has one, super admins included.** The first super admin is created as `admin` / `admin` with `mustChangePassword = true`. Legacy hashes are stored as `sha512$<hex>` and upgraded at next successful login |
 | fullName | str | Req |
-| role | str enum | `SUPER_ADMIN` \| `ADMIN` (old `UserType` 1→SUPER_ADMIN, 2→ADMIN) |
+| userType | int | Req. **1 = super admin, 2 = admin, 3 = user** (constants in `api/src/users/roles.ts`, mirrored in `web/src/lib/auth/user-types.ts`; lookup collection `userTypes`, §3.1a). The API still speaks `role` strings (`SUPER_ADMIN` \| `ADMIN` \| `USER`) through a Mongoose virtual, so tokens and responses did not change shape |
+| mustChangePassword | bool | true for the default `admin` / `admin`, and after someone creates the user or resets the password; cleared by `POST /auth/change-password` (applies to super admins too) |
+| passwordChangedAt | Date | |
+| c_date, c_time | str | Created date `YYYY-MM-DD` and time `HH:mm:ss` in India time (set when the user is created; migrated users get them from `createdAt`) |
 | isActive | bool | default true |
 | lastLoginAt | Date | |
 | legacyId | str | old `UserCode` |
+
+### 3.1a `userTypes` (lookup, seeded by migration `20261201100000-user-types`)
+`{ _id: 1, key: "SUPER_ADMIN", name: "Super admin" }`, `{ _id: 2, key: "ADMIN", ... }`, `{ _id: 3, key: "USER", ... }`. Present on every first deployment; the application checks against the constants, the collection exists so reports and other tools can join to it.
 
 ### 3.2 `refreshTokens`
 `userId`, `tokenHash` (SHA-256 of the opaque token, unique), `familyId` (str), `expiresAt` (TTL index deletes after expiry), `revokedAt`, `replacedBy`, `userAgent`, `ip`. Rotation: each refresh revokes the used token and issues a new one in the same family; presenting a revoked token revokes the whole family.
@@ -192,7 +198,7 @@ Old mapping: `Stock-In`→`STOCK_IN` (or `OPENING` for the first row of a produc
 `_id` = financial year (`"2026-27"`), `prefix`, `lastNo`. Next number = `findOneAndUpdate({_id: fy}, {$inc:{lastNo:1}}, {upsert:true, new:true, session})` **inside the invoice transaction** → rolled back with it, so numbers stay gap-free.
 
 ### 3.8 `settings`
-One document `_id: "businessProfile"`: `{ name, gstin, stateCode, address, logo?, invoiceFooter, invoicePrefix }`. Needed to decide intra- vs inter-state supply.
+One document `_id: "businessProfile"`: `{ name, gstin, stateCode, address, logo?, invoiceFooter, invoicePrefix, invoiceNumberTemplate }`. Needed to decide intra- vs inter-state supply. **`name` is also the tenant name and `logo` is the site logo** (public `GET /branding`, `GET /branding/logo`). `invoiceNumberTemplate` (default `{PREFIX}/{FY}/{SEQ:5}`) uses the tokens `{PREFIX} {FY} {FYS} {YYYY} {YY} {MM} {SEQ} {SEQ:n}`; exactly one `{SEQ}`, one of `{FY}`/`{FYS}`, other characters only A–Z 0–9 `/` `-`, at most 40 characters. The counter in §3.7 stays per financial year, so changing the template never repeats a number.
 
 ### 3.9 `fileAssets`
 `storageKey` (relative path under the upload root, e.g. `customers/ab/abcd…ef.webp`), `mime`, `size`, `sha256`, `status` (`PENDING` → `ATTACHED`), `createdBy`. A nightly job deletes files and documents that stayed `PENDING` for > 24 h (upload succeeded, save failed). Files are never deleted while `ATTACHED`; replacing an image marks the old asset `ORPHANED` for the same sweep.
@@ -290,6 +296,21 @@ Reconciliation after load: document counts per collection; monthly `SUM(totals.g
 - Authentication enabled on MongoDB; the connection string comes from env/secret store.
 - Upload directory permissions: writable only by the API process, **not** served statically; downloads go through an authorised endpoint streaming the file with the stored mime type.
 - Backups: `mongodump` plus the upload directory, same schedule, restored together.
+
+### 7.1 Access matrix (enforced by `@Roles` on the API and `can()` in the web app)
+| Area | Super admin | Admin | User |
+|---|---|---|---|
+| Customers, products: view, add, edit, stock entries | ✅ | ✅ | ✅ |
+| Customers, products: delete | ✅ | ✅ | ❌ |
+| Invoices: view, create, edit notes, attach / replace e-way bill | ✅ | ✅ | ✅ |
+| Invoices: cancel, remove e-way bill | ✅ | ✅ | ❌ |
+| Settings: business, logo, invoice numbering | ✅ | ✅ | view only |
+| Settings: users (add, edit, reset password) | all types, and anyone's username | admins and users only (not usernames) | list only |
+| Settings: My account (own username and password) | ✅ | ✅ | ✅ |
+| Settings: license | view only | view only | view only |
+| Reset another person's password | everyone | users and other admins | ❌ |
+
+Invoice `notes` (≤ 300 characters) is the only field of an issued invoice that can be edited (`PATCH /invoices/:id`, audited; refused once cancelled). Rules that hold for every actor: nobody changes their own type or deactivates themselves; the last active super admin cannot be removed (`LAST_SUPER_ADMIN`); a super admin can reset anyone's password, an admin can reset admins' and users' (never a super admin's). **Usernames:** every user changes their own (`PATCH /users/me/username`) and their own password (`POST /auth/change-password`) under Settings → My account; only a super admin changes someone else's username (`PATCH /users/:id`).
 
 ## 8. Open questions for you
 1. Do any products have `CentralGstPer ≠ StateGstPer` today? (Collapsing to one `gstRate` assumes not.)

@@ -124,4 +124,34 @@ describe("dashboard (mock database)", () => {
     await get(`/dashboard/activity?${q}`).expect(400);
     await get(`/dashboard/top-customers?${q}`).expect(400);
   });
+
+  describe("module overviews", () => {
+    it("agree with the dashboard summary and carry the newest rows", async () => {
+      const sum = (await get("/dashboard/summary").expect(200)).body.data;
+      const c = (await get("/dashboard/overview/customers").expect(200)).body.data;
+      const p = (await get("/dashboard/overview/products").expect(200)).body.data;
+      const inv = (await get("/dashboard/overview/invoices").expect(200)).body.data;
+
+      expect(c.total).toBe(sum.customers);
+      expect(c.addedThisMonth).toBeLessThanOrEqual(c.total);
+      expect(c.topStates.reduce((n: number, s: { count: number }) => n + s.count, 0)).toBeLessThanOrEqual(c.total);
+      expect(c.recent.length).toBeLessThanOrEqual(5);
+
+      expect(p).toMatchObject({ total: sum.products.total, active: sum.products.active, lowStock: sum.products.lowStock, outOfStock: sum.products.outOfStock, lowStockThreshold: 10 });
+      expect(p.inactive).toBe(p.total - p.active);
+      expect(p.byUnit.reduce((n: number, u: { count: number }) => n + u.count, 0)).toBe(p.total);
+
+      expect(inv).toMatchObject({ financialYear: sum.financialYear, issued: sum.invoices.issued, cancelled: sum.invoices.cancelled, revenue: sum.invoices.revenue });
+      expect(inv.supply.intra + inv.supply.inter).toBe(inv.issued);
+      expect(inv.average).toBe(inv.issued ? Math.round(inv.revenue / inv.issued) : 0);
+      expect(inv.recent.length).toBeLessThanOrEqual(5);
+      if (inv.recent.length) expect(inv.recent[0]).toMatchObject({ invoiceNo: expect.any(String), customerName: expect.any(String), grandTotal: expect.any(Number) });
+    });
+
+    it("needs a signed-in user", async () => {
+      for (const m of ["customers", "products", "invoices"]) {
+        await request(app.getHttpServer()).get(`${API}/dashboard/overview/${m}`).expect(401);
+      }
+    });
+  });
 });

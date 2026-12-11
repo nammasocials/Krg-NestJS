@@ -13,7 +13,7 @@ type Loaded = { id: string; blob: Blob | null };
  * The product's image. The endpoint needs the access token, so the image is fetched with the API
  * client; while loading a spinner shows, and a missing or broken image shows a neutral placeholder.
  */
-export function ProductImage({ id, hasImage, name }: { id: string; hasImage: boolean; name: string }) {
+export function ProductImage({ id, hasImage, name, className = "size-40" }: { id: string; hasImage: boolean; name: string; className?: string }) {
   const { client } = useAuth();
   const api = useMemo(() => createProductsApi(client), [client]);
   const [loaded, setLoaded] = useState<Loaded | null>(null);
@@ -38,7 +38,7 @@ export function ProductImage({ id, hasImage, name }: { id: string; hasImage: boo
 
   return (
     <div
-      className="flex size-40 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-gray-200 bg-gray-50 text-gray-400"
+      className={`flex ${className} shrink-0 items-center justify-center overflow-hidden rounded-lg border border-gray-200 bg-gray-50 text-gray-400`}
       aria-busy={loading}
     >
       {loading ? (

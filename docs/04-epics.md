@@ -27,6 +27,11 @@ Status legend: ⬜ To Do · 🟦 In Progress · ✅ Done
 | E06 | Invoicing and GST | ✅ | Done 2026-12-11: US19–US23, T047–T058 |
 | E07 | Dashboard and Activity | ✅ | Done 2026-12-11: US24–US25, T059–T060 |
 | E08 | Hardening, Data Migration and Deployment | ✅ | Built 2026-12-11: US26–US27, T061–T064 (real-data import and Docker/CI not yet exercised, see doc 07) |
+| E09 | Licensing | ✅ | Built 2026-12-11: US28–US29, T065–T066 |
+| E10 | Users, roles and first-login password | ✅ | Built 2026-12-11: US30–US33, T067–T072 |
+| E11 | Settings and branding | ✅ | Built 2026-12-11: US34–US36, T073–T075 |
+| E12 | Module tabs, overviews and list layouts | ✅ | Built 2026-12-11: US37–US39, T076–T080 |
+| E13 | Exports (research) | ✅ | Research delivered 2026-12-11: US40, T081 (doc 08); nothing built |
 
 ---
 
@@ -386,3 +391,97 @@ Counts and revenue for the current financial year, top customers, low-stock atte
 | E08-AC4 | Backups, TLS, MongoDB roles and rotation are documented. | ✅ doc 07 |
 
 Still open (outside this build): invoice PDFs and the "interactive" documents (waiting for the agreed structure), a clean-up job for unattached files, a shared store for login rate limiting if more than one API instance is ever run.
+
+---
+
+## E09 — Licensing
+
+**Status:** ✅ Built 2026-12-11
+
+**Description**
+An encrypted license file ("notepad" file) opened with a passphrase only the owner knows. It holds the license **created date** and the **expiry date**, and nothing else. (Change 2026-12-11: it first also held the super admin password; that moved to the database, see E10.)
+
+**Acceptance Criteria (epic level)**
+- AC1: The file is unreadable and cannot be edited without the passphrase; a wrong passphrase and a changed file are refused the same way.
+- AC2: The API refuses to start in real mode without a valid license; the dev stand-in exists only with `DB_MODE=mock` and no file.
+- AC3: After the expiry day (India time) every request except reads and `/auth/*` is refused with 403 `LICENSE_EXPIRED` (read-only mode); viewing and exporting still work.
+- AC4: Everyone signed in can see created date, expiry date, days left and status (Active, Expiring within 30 days, Expired) on Settings → License, never the password.
+
+**Decisions (approved 2026-12-11)**
+1. Expired = **read-only mode**, not a lock-out.
+2. `start-local.bat` asks for the passphrase on every run, creates the license when missing, asks for a new expiry when it has expired, and always offers to change the expiry date. The passphrase is held in memory only.
+3. Dates are `YYYY-MM-DD` in India time; the license is valid through the end of the expiry day.
+
+**Known limit:** anyone who knows the passphrase can create a new file with a later expiry. Real tamper-proofing needs licenses signed by the vendor with a private key (asymmetric); not built.
+
+---
+
+## E10 — Users, roles and first-login password
+
+**Status:** ✅ Built 2026-12-11
+
+**Description**
+Three user types stored as integers (1 super admin, 2 admin, 3 user) with a `userTypes` lookup that exists from the first deployment. `users` has username, password, `c_date`, `c_time`, `userType`. **Change 2026-12-11:** the first super admin is created as `admin` / `admin` (nothing to type in the bat file) and **every** user, super admin included, must choose their own password at first sign-in (and again after a reset). Every user changes their own username and password (Settings → My account); only a super admin changes other people's usernames. The first request had the super admin password in the license file; that was replaced by this.
+
+**Acceptance Criteria (epic level)**
+- AC1: First deployment creates `userTypes` and one super admin (name from `SEED_ADMIN_USERNAME`) with no password in the table.
+- AC2: The seeded super admin signs in with `admin` / `admin` and is sent to the change-password page; nothing else works until it is changed. If a password is lost, `start-local.bat` offers "Reset ALL super admin passwords to admin? (y/N)" and a reset of one named user back to `admin` (another super admin can also reset it in Settings → Users).
+- AC3: Access follows the matrix in doc 03 §7.1 on the API (403 otherwise) and the web hides what is not allowed.
+- AC4: Admins and users get 403 `PASSWORD_CHANGE_REQUIRED` on everything except `/auth/*` until they change the password; the web sends them to `/change-password`. New password: 8–100 characters with a letter and a number, different from the old one and not containing the username.
+- AC5: Users API: list, add, edit (name, type, active) and reset password with the rules in doc 03 §7.1; audit rows never contain passwords; deactivation or a type change signs the person out everywhere.
+
+---
+
+## E11 — Settings and branding
+
+**Status:** ✅ Built 2026-12-11
+
+**Description**
+One Settings area with tabs: **Site & business** (tenant name = business name, GSTIN, address, footer, logo), **Invoice numbering** (template with live preview), **License** (read-only) and **Users** (list and add / edit / reset forms). Before the business is saved the site shows the bundled Namma Socials logo (`web/public/nammasocials.png`, replace the file to change it) and the plain app name; afterwards the uploaded logo is used on the login page, the header and the loading screen, and the name and tab title become "{app name} - {tenant name}".
+
+**Acceptance Criteria (epic level)**
+- AC1: `GET /branding` and `GET /branding/logo` are public (login page), with ETag caching; the web reads them on the server so the first paint is already branded.
+- AC2: Saving the business details or logo updates header, loader and title without a reload.
+- AC3: Invoice numbers follow the saved template; invalid templates are refused by API and form with the same rules (shared samples file `shared/number-template.samples.json`). A rendered number longer than 16 characters shows a GST warning (the default `KRG/2026-27/00001` has 17).
+- AC4: Users (type 3) see Settings read-only.
+
+**Deviation from the first plan:** `invoicePrefix` stays and is available as the `{PREFIX}` token, so existing numbers and the old field keep working; no migration to a template-only field.
+
+---
+
+## E12 — Module tabs, overviews and list layouts
+
+**Status:** ✅ Built 2026-12-11
+
+**Description**
+Customers, products and invoices each get the tabs **Overview** (module dashboard), **List**, **Add**, **View** and **Edit**. View and Edit appear only while a record is open (from the list's View / Edit buttons or a link). The list can be a table or a grid of cards with minimal data and the image (customer logo, product image, invoice: customer initial, amount and status). The choice is remembered in the browser.
+
+**Acceptance Criteria (epic level)**
+- AC1: Routes: `/x` overview, `/x/list`, `/x/new`, `/x/:id`, `/x/:id/edit` for `x` in customer, product, invoice; old links lead to the list or the right record.
+- AC2: Overview data comes from `GET /dashboard/overview/{customers|products|invoices}` (read-only aggregations, not audited).
+- AC3: Invoice Edit changes **notes only** (decision: limited fields); e-way bill replace stays on View. Lines, tax and number are locked. Cancelled invoices cannot be edited.
+- AC4: Delete, cancel and e-way-bill remove are hidden for users (type 3) and refused by the API.
+
+**Deviation from the first plan:** overview endpoints live under `/dashboard/overview/...` instead of `/customers/summary` to avoid clashing with `/customers/:id`.
+
+---
+
+## E14 — Windows manager (NSInvoiceManager.exe)
+
+**Status:** ✅ Built 2026-12-11 (the screens were not clicked through; see doc 06 T085)
+
+A Windows control panel that replaces `start-local.bat` for people who run the site on a PC. Node.js and MongoDB stay normal Windows installs; the site runs on that Node. Decisions: native WinForms exe (C# 5, built with the compiler that ships with Windows), no Electron, nothing bundled; MongoDB is started by the manager as a one-node replica set on 27018; the license passphrase is kept in memory only; password resets need the license opened first. Also in this change: the default logo of the login page, header and loading screen is `web/public/nammasocials.png` until the client uploads a logo in Settings.
+
+- AC1: Setup tab finds Node 24+ and `mongod.exe`, and first-time setup creates the tables and `admin` / `admin`.
+- AC2: License tab creates (passphrase twice), checks and renews the license and shows its status.
+- AC3: Admin tab resets all super admins, or one user, to `admin`, only after the license opened.
+- AC4: Run tab starts and stops MongoDB, API and web app, and shows the site link with Open and Copy.
+- AC5: `scripts/build-release.ps1` produces a folder that needs only Node and MongoDB on the target PC.
+
+Details and limits: doc 07 §2a.
+
+## E13 — Exports (research)
+
+**Status:** ✅ Research delivered 2026-12-11 (nothing built)
+
+Options for single-invoice export and report generation, with a recommendation (server-side `pdfmake` for invoices, CSV then XLSX for reports) are in [08-export-options.md](08-export-options.md). Building them waits for the PDF structure (decision 10 of E06).

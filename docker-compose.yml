@@ -49,9 +49,12 @@ services:
       CORS_ORIGIN: ${PUBLIC_URL}
       TRUST_PROXY: ${TRUST_PROXY:-1}
       SEED_ADMIN_USERNAME: ${SEED_ADMIN_USERNAME:-admin}
-      SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:-}
+      # The license file (read-only) and the passphrase that opens it.
+      LICENSE_FILE: /run/license/license.lic
+      LICENSE_PASSPHRASE: ${LICENSE_PASSPHRASE}
     volumes:
       - uploads:/data/uploads
+      - ${LICENSE_DIR:-./license}:/run/license:ro
     depends_on:
       migrate: { condition: service_completed_successfully }
 

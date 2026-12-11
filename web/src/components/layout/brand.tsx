@@ -1,6 +1,7 @@
-import Image from "next/image";
+"use client";
+
 import { cn } from "@/lib/utils";
-import { APP_NAME, LOGO_SRC } from "@/config/constants";
+import { useBranding } from "@/features/branding/branding-provider";
 
 type BrandProps = {
   /** Logo size in px (the logo is square and round). */
@@ -13,26 +14,30 @@ type BrandProps = {
   nameClassName?: string;
 };
 
-/** Logo + app name. Shared by the public layout and the authenticated header. */
-export function Brand({
-  size = 64,
-  imageClassName,
-  nameAs: Name = "span",
-  className,
-  nameClassName,
-}: BrandProps) {
+/** Logo + "{app name} - {tenant name}". Shared by the public layout, the authenticated header and the loader. */
+export function Brand({ size = 64, imageClassName, nameAs: Name = "span", className, nameClassName }: BrandProps) {
+  const { title, logoSrc } = useBranding();
   return (
     <div className={cn("flex items-center gap-3", className)}>
-      <Image
-        src={LOGO_SRC}
-        alt={`${APP_NAME} logo`}
+      {/* eslint-disable-next-line @next/next/no-img-element -- the logo may be an uploaded file served by the API */}
+      <img
+        src={logoSrc}
+        alt={`${title} logo`}
         width={size}
         height={size}
         style={imageClassName ? undefined : { width: size, height: size }}
-        className={cn("rounded-full", imageClassName)}
-        priority
+        className={cn("rounded-full object-cover", imageClassName)}
       />
-      <Name className={cn("font-bold text-gray-800", nameClassName)}>{APP_NAME}</Name>
+      <Name className={cn("font-bold text-gray-800", nameClassName)}>{title}</Name>
     </div>
+  );
+}
+
+/** Just the logo, for the loading screen. */
+export function BrandLogo({ size = 64, className }: { size?: number; className?: string }) {
+  const { title, logoSrc } = useBranding();
+  return (
+    // eslint-disable-next-line @next/next/no-img-element -- the logo may be an uploaded file served by the API
+    <img src={logoSrc} alt={`${title} logo`} width={size} height={size} style={{ width: size, height: size }} className={cn("rounded-full object-cover", className)} />
   );
 }

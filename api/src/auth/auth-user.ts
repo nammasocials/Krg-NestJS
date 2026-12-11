@@ -5,6 +5,8 @@ import type { Role } from "../users/roles";
 export interface AuthUser {
   id: string;
   role: Role;
+  /** From the access token: true until the person has chosen their own password. */
+  mustChangePassword?: boolean;
 }
 
 export type AuthenticatedRequest = Request & { user?: AuthUser };

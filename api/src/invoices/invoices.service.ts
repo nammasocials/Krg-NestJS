@@ -13,6 +13,8 @@ import type { CreateInvoiceDto } from "./dto/create-invoice.dto";
 import type { InvoiceSort, ListInvoicesQuery } from "./dto/list-invoices.query";
 import { dateToStored, financialYearOf, financialYearStart, isRealDate, todayIst } from "./fy";
 import { Invoice, InvoiceCounter, type InvoiceDocument } from "./invoice.schema";
+import type { UpdateInvoiceDto } from "./dto/update-invoice.dto";
+import { renderNumberTemplate } from "./number-template";
 import { calculateTax, TaxOverflowError } from "./tax-calculator";
 
 export const BUSINESS_PROFILE_MISSING = "BUSINESS_PROFILE_MISSING";
@@ -120,7 +122,7 @@ export class InvoicesService {
         { $inc: { lastNo: 1 } },
         { upsert: true, returnDocument: "after", session },
       );
-      const invoiceNo = `${profile.invoicePrefix}/${fy}/${String(counter.lastNo).padStart(5, "0")}`;
+      const invoiceNo = renderNumberTemplate(profile.invoiceNumberTemplate, { prefix: profile.invoicePrefix, fy, date, seq: counter.lastNo });
 
       const by = new Types.ObjectId(actor.id);
       const [invoice] = await this.invoices.create(
@@ -182,6 +184,26 @@ export class InvoicesService {
     const invoice = await this.invoices.findById(id).session(session ?? null);
     if (!invoice) throw new NotFoundException("Invoice not found");
     return invoice;
+  }
+
+  /** Edits the allowed fields only (notes). A cancelled invoice is closed. Saying what is already true writes nothing. */
+  async update(id: string, dto: UpdateInvoiceDto, actor: Actor): Promise<InvoiceDocument> {
+    return this.connection.transaction(async (session) => {
+      const invoice = await this.get(id, session);
+      if (invoice.status === "CANCELLED") {
+        throw new ConflictException({ code: "INVOICE_CANCELLED", message: "A cancelled invoice cannot be edited." });
+      }
+      const before = invoice.toJSON();
+      if (dto.notes !== undefined) invoice.notes = dto.notes || undefined;
+      if (!invoice.isModified()) return invoice;
+      invoice.updatedBy = new Types.ObjectId(actor.id);
+      await invoice.save({ session });
+      await this.audit.record(
+        { entity: ENTITY, entityId: invoice.id, action: "UPDATE", before, after: invoice.toJSON(), actorId: actor.id, requestId: actor.requestId },
+        session,
+      );
+      return invoice;
+    });
   }
 
   /** Marks the invoice cancelled and returns every line's stock, once only. */

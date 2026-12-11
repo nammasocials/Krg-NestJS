@@ -197,12 +197,12 @@ export function CustomerForm(props: Props) {
 
     guard.allowLeave();
     toast.success(props.mode === "create" ? `Added “${current.name}”` : `Saved “${current.name}”`);
-    router.push(props.mode === "create" ? "/customer" : `/customer/${current.id}`);
+    router.push(props.mode === "create" ? "/customer/list" : `/customer/${current.id}`);
   }
 
   async function onCancel() {
     if (!(await guard.confirmLeave())) return;
-    router.push(props.mode === "edit" ? `/customer/${props.customer.id}` : "/customer");
+    router.push(props.mode === "edit" ? `/customer/${props.customer.id}` : "/customer/list");
   }
 
   const title = props.mode === "create" ? "Add customer" : "Edit customer";

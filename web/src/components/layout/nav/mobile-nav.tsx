@@ -41,6 +41,8 @@ export function MobileNav() {
     return () => document.removeEventListener("keydown", onKeyDown);
   }, [open]);
 
+  if (user?.mustChangePassword) return null; // only the change-password page is open until then
+
   return (
     <div className="md:hidden">
       <button

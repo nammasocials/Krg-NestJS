@@ -15,7 +15,7 @@ class SeedAppModule {}
 async function main() {
   const app = await NestFactory.createApplicationContext(SeedAppModule);
   try {
-    await app.get(SeedService).run();
+    await app.get(SeedService).run({ ensure: true });
   } finally {
     await app.close();
   }

@@ -1873,3 +1873,94 @@ Indexes: `users {username:1}` unique collation `{locale:'en',strength:2}`; `refr
 - `api/Dockerfile`, `web/Dockerfile` (Next.js standalone output), `docker-compose.yml` (replica-set MongoDB with key file, `migrate` job, api, web), `.env.docker.example`, `.github/workflows/ci.yml`, doc 07.
 - Whole-build check (2026-12-11): API lint, typecheck and 889 tests (50 suites) pass; web lint, typecheck, 389 tests (30 files) and production build pass.
 - Verified: `pnpm deploy --prod` of the API produces the files the image copies; `next build` with `output: "standalone"` produces `web/server.js`. **Not verified:** the Docker builds and the compose stack themselves (no Docker daemon was running), and CI has never run on GitHub.
+
+---
+
+# Epics E09–E13 — licensing, users, settings, tabs, exports
+
+Verification common to all: API lint, typecheck and full Jest suite; web lint, typecheck, Vitest and `next build`.
+
+## US28–US29 — License (E09)
+### T065 — License file, CLI, service  ✅ Done (2026-12-11)
+- AC: `license-file.ts` encrypts/decrypts (AES-256-GCM + scrypt); `license-cli` has `create | show | renew` (secrets from env or prompt); `LicenseService` loads at boot and exposes `info()`. (The super admin password was removed from the license on 2026-12-11.)
+- Files: `api/src/license/*`, `api/src/license-cli.ts`, scripts in `api/package.json`, `LICENSE_FILE` / `LICENSE_PASSPHRASE` in env schema.
+- Result: 12 unit tests (round trip, wrong passphrase, tampering, bad dates, status days, expiry at end of IST day, dev stand-in).
+
+### T066 — Expiry guard and license page API  ✅ Done (2026-12-11)
+- AC: expired ⇒ non-GET refused with 403 `LICENSE_EXPIRED` except `/auth/*`; `GET /settings/license` for everyone signed in.
+- Result: e2e with a mocked expiry (writes refused, reads and login still work).
+
+## US30–US33 — Users and roles (E10)
+### T067 — User types and migration  ✅ Done (2026-12-11)
+- AC: `USER_TYPE` constants, `userTypes` collection, `users` reshaped (`userType`, `c_date`, `c_time`, `mustChangePassword`, empty hash for super admins), reversible migration `20261201100000-user-types.mjs`; `role` kept as a virtual.
+- Result: all existing auth, users, seed and import tests adapted and green.
+
+### T068 — Super admin login by license, seed  ✅ Done (2026-12-11)
+- AC (revised 2026-12-11): all types are verified against their stored argon2 hash; the seed creates `admin` / `admin` with a forced change (or `SEED_ADMIN_PASSWORD` as given); migration `20261211100000-super-admin-default-password` gives existing passwordless super admins the default.
+
+### T069 — Roles on routes and access-matrix tests  ✅ Done (2026-12-11)
+- AC: `@Roles("SUPER_ADMIN","ADMIN")` on customer/product delete, invoice cancel, e-way bill delete, business profile and logo changes; everything else open to all signed-in users.
+- Result: e2e per route for each type (403 for users).
+
+### T070 — Users API  ✅ Done (2026-12-11)
+- AC: `GET/POST /users`, `PATCH /users/:id`, `POST /users/:id/reset-password`; admins cannot touch super admins; `LAST_SUPER_ADMIN`, `USERNAME_EXISTS`; no passwords in audit.
+- Files: `api/src/user-admin/*` (+ 20+ e2e tests).
+
+### T071 — Forced password change (API)  ✅ Done (2026-12-11)
+- AC: `pwd` claim, global `PasswordChangeGuard`, `POST /auth/change-password` (revokes other sessions, returns a fresh session).
+
+### T072 — Change-password screen  ✅ Done (2026-12-11)
+- AC: `AuthGate` redirects to `/change-password`; menus hidden meanwhile; same password rule as the API (schema test).
+
+## US34–US36 — Settings and branding (E11)
+### T073 — Branding  ✅ Done (2026-12-11)
+- AC: public `/branding` endpoints; `BrandingProvider` fed by the server layout; `Brand`, full-screen loader and tab title use it; default logo `nammasocials.png`; `API_BASE_URL` is a runtime variable of the web container.
+
+### T074 — Invoice number template  ✅ Done (2026-12-11)
+- AC: API and web validators and renderers pass the same samples file; used by invoice creation.
+
+### T075 — Settings tabs  ✅ Done (2026-12-11)
+- AC: Site & business, Invoice numbering, License, Users; read-only for users.
+
+## US37–US39 — Module tabs (E12)
+### T076 — Tab layouts and routes  ✅ Done (2026-12-11)
+- AC: `ModuleTabs` (pure `moduleTabs()` logic with tests); lists moved to `/x/list`; links updated.
+
+### T077 — Permission helper and gated UI  ✅ Done (2026-12-11)
+- AC: `can(role, action)` (tested) hides Delete / Cancel / Remove e-way bill / settings forms for users.
+
+### T078 — Overview endpoints and screens  ✅ Done (2026-12-11)
+- AC: `/dashboard/overview/customers|products|invoices` and three screens (tiles, top lists, recent items).
+
+### T079 — Table / grid list  ✅ Done (2026-12-11)
+- AC: toggle remembered in `localStorage`; grid cards show image and minimal data.
+
+### T080 — Invoice edit (notes)  ✅ Done (2026-12-11)
+- AC: `PATCH /invoices/:id` (notes ≤ 300, audited, refused when cancelled) and the Edit tab.
+
+## US40 — Exports research (E13)
+### T081 — `docs/08-export-options.md`  ✅ Done (2026-12-11)
+- AC: candidate libraries for invoice PDF, reports, Excel/CSV, charts; recommendation; open decisions.
+
+### T082 — Scripts and deployment files  ✅ Done (2026-12-11)
+- `start-local.bat` (passphrase each run, create license, renew or change the expiry, reset all super admins or one user to `admin`), `docker-compose.yml` (`LICENSE_PASSPHRASE`, read-only license folder), `.env.docker.example`, `api/.env.example`, `web/Dockerfile` runtime `API_BASE_URL`.
+
+### T083 — Whole-system check  ✅ Done (2026-12-11)
+- API: lint, typecheck, 962 tests (53 suites) pass. Web: lint, typecheck, 447 tests (36 files) and production build pass.
+- Browser pass (mock database, development license stand-in, desktop and 360 px): super admin sign-in; business name saved and the header, login page and tab title became "Invoice Manager - Krg Traders" without a reload; invoice template changed and the next invoice was numbered `KRG/26-27/0001`; a user was added, was forced to change the temporary password (menus hidden meanwhile), then saw List/grid, View and Edit tabs with no Delete button; invoice overview and notes Edit tab; no horizontal scrolling at 360 px.
+- **Not verified:** `start-local.bat` itself (the new license prompts), the real-license path against a real replica-set MongoDB, the Docker images and compose stack, expired-license behavior in the browser (covered by API tests only), uploading a logo in the browser, and the product Overview / customer Overview screens visually.
+
+### T084 — Default admin, forced change for everyone, usernames  ✅ Done (2026-12-11)
+- Change request: remove the super admin password prompt from the bat file; first sign-in `admin` / `admin` with a forced password change for all (super admin included); a super admin can change every username; other users change their own username and password.
+- API: super admins use stored hashes (license holds only dates); `PATCH /users/me/username`; `username` in `PATCH /users/:id` (super admin only); super admins can reset any password; `password` required when creating any user.
+- Web: Settings → My account (username and password), username field in the user edit form for super admins.
+- Bat: a y/N question "Reset ALL super admin passwords to admin?" and a prompt to reset one named user (`api/reset-admin.cjs`, env `RESET_ALL_SUPER_ADMINS=1` or `RESET_USER`); both also force a password change at the next sign-in and sign the person out everywhere.
+- Not verified: the bat file and the two screens in the browser (another dev server was already running on the usual ports).
+- Result: API suite and web suite green (see T083 for the last full numbers); browser re-check noted below.
+
+### T085 — NSInvoiceManager.exe and release folder  ✅ Done (2026-12-11)
+- Default logo is now `web/public/nammasocials.png` (`LOGO_SRC`, test, docs).
+- `manager/NSInvoiceManager.cs` (WinForms, C# 5): Run, Setup, License and Admin tabs as in doc 07 §2a. Uses the installed Node and MongoDB; runs `init-replset.cjs`, migrate-mongo, `dist/seed.js`, `dist/license-cli.js` and `reset-admin.cjs` from `app\api`.
+- `scripts/build-release.ps1` builds `release\` (API `pnpm deploy`, web standalone copied with xcopy and flattened by `scripts/flatten-pnpm.ps1`, exe compiled with `csc.exe`). `mongodb` moved to the API's runtime dependencies because the helper scripts use it.
+- Verified: build succeeded; the exe opens and closes cleanly and logs "No license file yet"; with the release folder and a real MongoDB on spare ports (27019, API 5002, web 4002): migrations, seed, license create/show, API login `admin`/`admin` (forced change), web login page and `nammasocials.png` served, reset-all super admins.
+- Not verified: clicking through the tabs, the full chain on the fixed ports 4000/5000 (they were in use by a running `start-local.bat`), a clean PC without the repo, SmartScreen behavior.

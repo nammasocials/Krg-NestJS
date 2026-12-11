@@ -4,6 +4,7 @@ export interface BusinessProfile {
   stateCode: string;
   address: string;
   invoicePrefix: string;
+  invoiceNumberTemplate: string;
   invoiceFooter?: string;
   logo?: { mime: string; size: number };
 }
@@ -13,5 +14,7 @@ export interface BusinessProfileInput {
   gstin: string;
   address: string;
   invoicePrefix: string;
+  /** Left out = keep the current one. */
+  invoiceNumberTemplate?: string;
   invoiceFooter?: string;
 }

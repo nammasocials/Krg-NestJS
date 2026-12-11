@@ -7,6 +7,7 @@ import { AuthModule } from "../auth/auth.module";
 import { RefreshToken } from "../auth/refresh-token.schema";
 import { validateEnv } from "../config/env.schema";
 import { DatabaseModule } from "../database/database.module";
+import { LicenseModule } from "../license/license.module";
 import { DB_URI } from "../database/database.service";
 import { dbNameFromUri } from "../database/db-uri";
 import { runMigrations } from "../database/migrations";
@@ -14,7 +15,7 @@ import { User } from "./user.schema";
 import { UsersModule } from "./users.module";
 import { UsersService } from "./users.service";
 
-const validUser = { username: "admin", passwordHash: "hash", fullName: "Admin User", role: "ADMIN" as const };
+const validUser = { username: "admin", passwordHash: "hash", fullName: "Admin User", userType: 2 as const };
 
 // Always the in-memory mock database; the startup runs the real migrations.
 describe("users and refreshTokens (mock database)", () => {
@@ -30,6 +31,7 @@ describe("users and refreshTokens (mock database)", () => {
       imports: [
         ConfigModule.forRoot({ isGlobal: true, ignoreEnvFile: true, load: [() => env] }),
         DatabaseModule,
+        LicenseModule,
         UsersModule,
         AuthModule,
       ],
@@ -47,14 +49,31 @@ describe("users and refreshTokens (mock database)", () => {
   }, 60_000); // stopping mongod can be slow when suites run in parallel
 
   describe("user schema", () => {
-    it("requires username, passwordHash, fullName and role", () => {
+    it("requires username, fullName and userType; the password may be empty (super admins)", () => {
       const err = new userModel({}).validateSync();
-      expect(Object.keys(err?.errors ?? {}).sort()).toEqual(["fullName", "passwordHash", "role", "username"]);
+      expect(Object.keys(err?.errors ?? {}).sort()).toEqual(["fullName", "userType", "username"]);
+      expect(new userModel({ username: "owner1", fullName: "Owner", userType: 1 }).validateSync()).toBeUndefined();
     });
 
-    it("only accepts the two roles", () => {
-      expect(new userModel({ ...validUser, role: "OWNER" }).validateSync()?.errors.role).toBeDefined();
-      expect(new userModel({ ...validUser, role: "SUPER_ADMIN" }).validateSync()).toBeUndefined();
+    it("only accepts the user types 1, 2 and 3", () => {
+      expect(new userModel({ ...validUser, userType: 4 }).validateSync()?.errors.userType).toBeDefined();
+      expect(new userModel({ ...validUser, userType: 0 }).validateSync()?.errors.userType).toBeDefined();
+      for (const userType of [1, 2, 3]) expect(new userModel({ ...validUser, userType }).validateSync()).toBeUndefined();
+    });
+
+    it("maps userType to a role name, and a role name to userType", () => {
+      expect(new userModel({ ...validUser, userType: 1 }).role).toBe("SUPER_ADMIN");
+      expect(new userModel({ ...validUser, userType: 3 }).role).toBe("USER");
+      const byRole = new userModel({ username: "staff01", fullName: "Staff", role: "ADMIN" });
+      expect(byRole.userType).toBe(2);
+      expect(new userModel({ username: "staff01", fullName: "Staff", role: "OWNER" }).validateSync()?.errors.userType).toBeDefined();
+    });
+
+    it("stamps the creation date and time in India time (c_date, c_time)", async () => {
+      const doc = new userModel({ ...validUser, username: "stamp01" });
+      await doc.validate();
+      expect(doc.c_date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+      expect(doc.c_time).toMatch(/^\d{2}:\d{2}:\d{2}$/);
     });
 
     it("applies the web form's username rule", () => {

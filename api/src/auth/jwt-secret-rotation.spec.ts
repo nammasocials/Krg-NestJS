@@ -23,7 +23,7 @@ describe("JWT secret rotation", () => {
   it("accepts a token signed with the current secret", async () => {
     const { req, context } = ctx(await sign(NEW));
     await expect(guard(NEW, OLD).canActivate(context)).resolves.toBe(true);
-    expect(req.user).toEqual({ id: "abc", role: "ADMIN" });
+    expect(req.user).toEqual({ id: "abc", role: "ADMIN", mustChangePassword: false });
   });
   it("accepts a token signed with the previous secret while it is configured", async () => {
     await expect(guard(NEW, OLD).canActivate(ctx(await sign(OLD)).context)).resolves.toBe(true);

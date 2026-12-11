@@ -6,6 +6,8 @@ import { Invoice, InvoiceSchema } from "../invoices/invoice.schema";
 import { Product, ProductSchema } from "../products/product.schema";
 import { User, UserSchema } from "../users/user.schema";
 import { DashboardController } from "./dashboard.controller";
+import { OverviewController } from "./overview.controller";
+import { OverviewService } from "./overview.service";
 import { DashboardService } from "./dashboard.service";
 
 @Module({
@@ -18,7 +20,7 @@ import { DashboardService } from "./dashboard.service";
       { name: User.name, schema: UserSchema },
     ]),
   ],
-  controllers: [DashboardController],
-  providers: [DashboardService],
+  controllers: [DashboardController, OverviewController],
+  providers: [DashboardService, OverviewService],
 })
 export class DashboardModule {}

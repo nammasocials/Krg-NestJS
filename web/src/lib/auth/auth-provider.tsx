@@ -12,6 +12,10 @@ export interface AuthContextValue extends AuthState {
   /** Resolves with a message to show, or null when signed in. */
   login: (username: string, password: string) => Promise<string | null>;
   logout: () => Promise<void>;
+  /** Resolves with a message to show, or null when the password was changed. */
+  changePassword: (currentPassword: string, newPassword: string) => Promise<string | null>;
+  /** Re-reads the signed-in user from the API. */
+  refreshUser: () => Promise<void>;
 }
 
 export const AuthContext = createContext<AuthContextValue | null>(null);
@@ -37,7 +41,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [store]);
 
   const value = useMemo<AuthContextValue>(
-    () => ({ ...state, client: store.client, login: store.login, logout: store.logout }),
+    () => ({ ...state, client: store.client, login: store.login, logout: store.logout, changePassword: store.changePassword, refreshUser: store.refreshUser }),
     [state, store],
   );
 

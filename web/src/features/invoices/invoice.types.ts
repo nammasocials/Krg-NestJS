@@ -53,6 +53,7 @@ export interface Invoice {
   ewayBill?: { mime: string; size: number };
   cancelledAt?: string;
   cancelReason?: string;
+  notes?: string;
   createdAt: string;
 }
 

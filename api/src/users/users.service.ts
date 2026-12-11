@@ -16,12 +16,21 @@ export class UsersService {
     return (withHash ? query.select("+passwordHash") : query).exec();
   }
 
-  create(data: Pick<User, "username" | "passwordHash" | "fullName" | "role"> & Partial<User>): Promise<UserDocument> {
+  create(data: Pick<User, "username" | "fullName"> & Partial<User>): Promise<UserDocument> {
     return this.users.create(data);
   }
 
   findById(id: string): Promise<UserDocument | null> {
     return this.users.findById(id).exec();
+  }
+
+  findByIdWithHash(id: string): Promise<UserDocument | null> {
+    return this.users.findById(id).select("+passwordHash").exec();
+  }
+
+  /** Stores a new hash; `mustChange` says whether the person still has to choose their own password. */
+  async setPassword(id: string, passwordHash: string, opts: { mustChange: boolean }): Promise<void> {
+    await this.users.updateOne({ _id: id }, { $set: { passwordHash, mustChangePassword: opts.mustChange, passwordChangedAt: new Date() } }).exec();
   }
 
   /** Stamps a successful login and, when given, replaces the stored hash (legacy or outdated cost). */

@@ -49,7 +49,8 @@ export function mapUser(row: LegacyUser) {
   if (row.UserType !== 1 && row.UserType !== 2) return fail<never>(`unknown user type ${row.UserType}`);
   return ok({
     username,
-    passwordHash: `sha512$${row.Password.toLowerCase()}`,
+    // A super admin signs in with the license password, so no old hash is kept for them.
+    passwordHash: row.UserType === 1 ? "" : `sha512$${row.Password.toLowerCase()}`,
     fullName: row.FullName?.trim() || username,
     role: row.UserType === 1 ? ("SUPER_ADMIN" as const) : ("ADMIN" as const),
     isActive: true,

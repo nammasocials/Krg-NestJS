@@ -28,6 +28,9 @@ import {
 } from "./list-query";
 import { ProductCards } from "./product-cards";
 import { ProductTable } from "./product-table";
+import { ProductGrid } from "./product-grid";
+import { ViewToggle } from "@/components/ui/shared/view-toggle";
+import { useViewMode } from "@/lib/view-mode";
 import type { ProductListItem, ProductPage } from "./product.types";
 
 const NETWORK_MESSAGE = "Could not reach the server. Check your connection and try again.";
@@ -130,6 +133,7 @@ export function ProductList() {
     else setReload((n) => n + 1);
   }
 
+  const [view, setView] = useViewMode();
   const filtering = query.q !== "" || query.active !== "all";
   const addButton = (
     <Button nativeButton={false} render={<Link href="/product/new" />} className="h-10 px-4">
@@ -175,10 +179,16 @@ export function ProductList() {
   } else {
     body = (
       <>
+        {view === "grid" ? (
+          <ProductGrid items={page.items} />
+        ) : (
+          <>
         <ProductTable items={page.items} onDelete={onDelete} busyId={busyId} />
         <div className="p-3 md:hidden">
           <ProductCards items={page.items} onDelete={onDelete} busyId={busyId} />
         </div>
+          </>
+        )}
         <Pagination
           page={page.page}
           pageSize={page.pageSize as PageSize}
@@ -196,7 +206,10 @@ export function ProductList() {
     <section>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-bold text-gray-800">Products</h1>
-        {addButton}
+        <div className="flex items-center gap-2">
+          <ViewToggle value={view} onChange={setView} />
+          {addButton}
+        </div>
       </div>
 
       <div className="mt-4 flex flex-wrap items-center gap-3">

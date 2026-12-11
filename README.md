@@ -2,7 +2,7 @@
 
 Migration of the Krg invoice-billing system (ASP.NET Core 10 + SQL Server + Angular 18) to **NestJS + MongoDB (Mongoose) + Next.js**, with uploads on local disk.
 
-**Status:** All epics E01–E08 are built (login, customers, products, stock, business profile, GST invoices with cancel, dashboard, legacy-data import, Docker/CI). Open: run the import on the real export, build the images once on the target machine, invoice PDFs (structure not agreed yet).
+**Status:** All epics E01–E13 are built (login, customers, products, stock, business profile, GST invoices with cancel, dashboard, legacy-data import, Docker/CI, license file, three user types with forced first-login password change, branded Settings, module tabs with overview and table/grid lists; export libraries are researched, not built). Open: run the import on the real export, build the images once on the target machine, invoice PDFs (structure not agreed yet).
 
 ## Documents (`docs/`)
 
@@ -11,15 +11,16 @@ Migration of the Krg invoice-billing system (ASP.NET Core 10 + SQL Server + Angu
 | [01-current-system-analysis.md](docs/01-current-system-analysis.md) | Existing stack, endpoints, data flows, DB inventory, 27 findings (bugs, security, performance) |
 | [02-tech-stack.md](docs/02-tech-stack.md) | **Final** stack (decisions confirmed 2026-11-02), repo layout, old→new mapping, risks |
 | [03-database-design.md](docs/03-database-design.md) | Optimized MongoDB design: collections, embedding vs references, indexes, transactions, trigger replacement, migration mapping, open questions |
+| [08-export-options.md](docs/08-export-options.md) | Research: libraries for invoice PDF, report PDF, Excel and CSV, with a recommendation |
 | [07-deployment.md](docs/07-deployment.md) | Running it for real: containers, first start, releases, backups, secret rotation, moving the old data, known limits |
 
 ### Backlog
 
 | File | Contents |
 |---|---|
-| [04-epics.md](docs/04-epics.md) | Roadmap E01–E08, each with description and epic-level ACs (all ✅) |
-| [05-user-stories.md](docs/05-user-stories.md) | US01–US27 with covered ACs and task lists |
-| [06-tasks.md](docs/06-tasks.md) | T001–T064: definition, ACs, DB, UI flow, API flow, files, verification |
+| [04-epics.md](docs/04-epics.md) | Roadmap E01–E13, each with description and epic-level ACs (all ✅) |
+| [05-user-stories.md](docs/05-user-stories.md) | US01–US40 with covered ACs and task lists |
+| [06-tasks.md](docs/06-tasks.md) | T001–T083: definition, ACs, DB, UI flow, API flow, files, verification |
 
 Code locations: `web/` = Next.js UI, `api/` = NestJS API (pnpm monorepo in this folder; layout in doc 02 §4).
 
@@ -47,4 +48,6 @@ docker compose up --build                 # see docs/07-deployment.md
 ## Next steps
 1. Run `db:import --dry-run` on a real export of the old database and read the report (doc 07 §6).
 2. Build the Docker images on the target machine and walk through the go-live checklist (doc 07).
-3. Define the PDF structure, then generate invoice PDFs and the documents from the Markdown files.
+3. Create the license file (doc 07 §8) before the first real start; `NSInvoiceManager.exe` (doc 07 §2a, built by `scripts/build-release.ps1`) does it on a Windows PC, `start-local.bat` for developers. First sign-in is `admin` / `admin`, changed at once; the manager (or the bat) can reset all super admin passwords to `admin`.
+4. Put your Namma Socials logo at `web/public/nammasocials.png`.
+5. Define the PDF structure, then build the exports from doc 08.

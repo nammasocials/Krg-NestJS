@@ -49,7 +49,8 @@ export class BusinessProfileService {
       }
 
       const before = existing.toJSON();
-      existing.set({ ...dto, invoiceFooter: dto.invoiceFooter || undefined });
+      // Leaving the template out keeps the current one.
+      existing.set({ ...dto, invoiceFooter: dto.invoiceFooter || undefined, invoiceNumberTemplate: dto.invoiceNumberTemplate ?? existing.invoiceNumberTemplate });
       await existing.validate();
       const after = existing.toJSON();
       // Saving what is already saved is not an edit: no write, no audit row.

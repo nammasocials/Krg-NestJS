@@ -111,10 +111,10 @@ describe("POST /api/v1/auth/refresh and /logout (mock database)", () => {
 
     it("picks up a changed role", async () => {
       const { raw } = await signIn();
-      await users.updateOne({ username: "staff02" }, { role: "SUPER_ADMIN" });
+      await users.updateOne({ username: "staff02" }, { userType: 1 });
       const res = await refresh(raw).expect(200);
       expect(res.body.data.user.role).toBe("SUPER_ADMIN");
-      await users.updateOne({ username: "staff02" }, { role: "ADMIN" });
+      await users.updateOne({ username: "staff02" }, { userType: 2 });
     });
 
     it("replaying a used token revokes the whole family", async () => {

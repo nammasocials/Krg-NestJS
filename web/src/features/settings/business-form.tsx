@@ -10,7 +10,9 @@ import { Spinner } from "@/components/ui/shared/spinner";
 import { useToast } from "@/components/ui/shared/toast";
 import { ApiError, NetworkError } from "@/lib/api/client";
 import { createSettingsApi } from "@/lib/api/settings";
+import { can } from "@/lib/auth/can";
 import { useAuth } from "@/lib/auth/use-auth";
+import { useBranding } from "@/features/branding/branding-provider";
 import { cn } from "@/lib/utils";
 import { Field } from "../customers/customer-form";
 import type { LogoChange } from "../customers/logo-file";
@@ -62,7 +64,9 @@ function fieldErrors(err: unknown): Partial<Record<BusinessField, string>> {
 
 export function BusinessForm({ initial }: { initial: BusinessProfile | null }) {
   const toast = useToast();
-  const { client } = useAuth();
+  const { client, user } = useAuth();
+  const { refresh: refreshBranding, title } = useBranding();
+  const readOnly = !can(user?.role, "settings.edit");
   const api = useMemo(() => createSettingsApi(client), [client]);
 
   const [saved, setSaved] = useState<BusinessProfile | null>(initial);
@@ -145,19 +149,28 @@ export function BusinessForm({ initial }: { initial: BusinessProfile | null }) {
     reset(toFormValues(current));
     setSubmitting(false);
     if (nothing) toast.info("No changes to save.");
-    else toast.success("Business details saved.");
+    else {
+      toast.success("Business details saved.");
+      void refreshBranding(); // the header, login page and tab title show the new name and logo
+    }
   }
 
   return (
     <section className="mx-auto max-w-3xl">
-      <h1 className="text-2xl font-bold text-gray-800">Business details</h1>
+      <h1 className="text-2xl font-bold text-gray-800">Site &amp; business details</h1>
+      {readOnly && (
+        <p role="status" className="mt-2 rounded-md bg-gray-50 p-3 text-sm text-gray-700">
+          You can view this page, but only an admin can change it.
+        </p>
+      )}
       {!saved && (
         <p role="status" className="mt-2 rounded-md bg-amber-50 p-3 text-sm text-amber-900">
           Set up your business details before issuing invoices.
         </p>
       )}
       <p className="mt-1 text-sm text-gray-600">
-        Fields marked <span className="text-red-600">*</span> are required.
+        Fields marked <span className="text-red-600">*</span> are required. The business name and logo are also the name and logo of this site
+        (now: <span className="font-medium">{title}</span>).
       </p>
 
       <form
@@ -166,7 +179,8 @@ export function BusinessForm({ initial }: { initial: BusinessProfile | null }) {
         className="mt-4 grid gap-5 rounded-lg bg-white p-4 shadow-sm sm:p-6 md:grid-cols-2"
         aria-busy={submitting}
       >
-        <Field id="name" label="Business name" required error={errors.name?.message} className="md:col-span-2">
+        <fieldset disabled={readOnly} className="contents">
+        <Field id="name" label="Business name (tenant name)" required error={errors.name?.message} className="md:col-span-2">
           {(p) => <Input {...p} className="h-10" autoComplete="organization" disabled={submitting} {...register("name")} />}
         </Field>
 
@@ -261,6 +275,7 @@ export function BusinessForm({ initial }: { initial: BusinessProfile | null }) {
           {!saved && <p className="mt-1 text-xs text-gray-500">Save the details first, then add a logo.</p>}
         </div>
 
+        {!readOnly && (
         <div className="flex flex-wrap justify-end gap-3 border-t border-gray-100 pt-4 md:col-span-2">
           <Button type="submit" className="h-10 px-5" disabled={submitting}>
             {submitting ? (
@@ -272,6 +287,8 @@ export function BusinessForm({ initial }: { initial: BusinessProfile | null }) {
             )}
           </Button>
         </div>
+        )}
+        </fieldset>
       </form>
     </section>
   );

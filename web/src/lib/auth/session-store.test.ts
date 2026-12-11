@@ -7,7 +7,7 @@ import {
   createSessionStore,
 } from "./session-store";
 
-const user = { id: "1", username: "admin", fullName: "Admin User", role: "SUPER_ADMIN" as const };
+const user = { id: "1", username: "admin", fullName: "Admin User", role: "SUPER_ADMIN" as const, mustChangePassword: false };
 const ok = (data: unknown) => new Response(JSON.stringify({ code: "OK", message: "ok", data }), { status: 200 });
 const fail = (status: number, code: string, message: string) =>
   new Response(JSON.stringify({ code, message, data: null }), { status });

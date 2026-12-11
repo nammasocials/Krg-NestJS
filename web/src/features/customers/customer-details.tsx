@@ -10,6 +10,7 @@ import { PageSpinner, Spinner } from "@/components/ui/shared/spinner";
 import { useToast } from "@/components/ui/shared/toast";
 import { ApiError, NetworkError } from "@/lib/api/client";
 import { createCustomersApi } from "@/lib/api/customers";
+import { can } from "@/lib/auth/can";
 import { useAuth } from "@/lib/auth/use-auth";
 import type { Customer } from "./customer.types";
 import { CustomerLogo } from "./customer-logo";
@@ -30,7 +31,8 @@ function Details({ customer }: { customer: Customer }) {
   const router = useRouter();
   const toast = useToast();
   const confirm = useConfirm();
-  const { client } = useAuth();
+  const { client, user } = useAuth();
+  const mayDelete = can(user?.role, "customer.delete");
   const api = useMemo(() => createCustomersApi(client), [client]);
   const [deleting, setDeleting] = useState(false);
 
@@ -62,7 +64,7 @@ function Details({ customer }: { customer: Customer }) {
         return;
       }
     }
-    router.push("/customer");
+    router.push("/customer/list");
   }
 
   const { address } = customer;
@@ -70,7 +72,7 @@ function Details({ customer }: { customer: Customer }) {
   return (
     <section className="mx-auto max-w-3xl">
       <Link
-        href="/customer"
+        href="/customer/list"
         className="inline-flex items-center gap-1 rounded text-sm font-medium text-brand-primary outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
       >
         <ArrowLeft className="size-4" aria-hidden="true" /> Back to customers
@@ -86,10 +88,12 @@ function Details({ customer }: { customer: Customer }) {
               <Button nativeButton={false} render={<Link href={`/customer/${customer.id}/edit`} />} className="h-10 px-4">
                 <Pencil aria-hidden="true" /> Edit
               </Button>
-              <Button variant="destructive" className="h-10 px-4" disabled={deleting} onClick={onDelete}>
-                {deleting ? <Spinner size="sm" label={null} /> : <Trash2 aria-hidden="true" />}
-                {deleting ? "Deleting…" : "Delete"}
-              </Button>
+              {mayDelete && (
+                <Button variant="destructive" className="h-10 px-4" disabled={deleting} onClick={onDelete}>
+                  {deleting ? <Spinner size="sm" label={null} /> : <Trash2 aria-hidden="true" />}
+                  {deleting ? "Deleting…" : "Delete"}
+                </Button>
+              )}
             </div>
           </div>
         </div>

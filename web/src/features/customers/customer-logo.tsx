@@ -13,7 +13,7 @@ type Loaded = { id: string; blob: Blob | null };
  * The customer's logo. The endpoint needs the access token, so the image is fetched with the API
  * client; while loading a spinner shows, and a missing or broken logo shows a neutral placeholder.
  */
-export function CustomerLogo({ id, hasLogo, name }: { id: string; hasLogo: boolean; name: string }) {
+export function CustomerLogo({ id, hasLogo, name, className = "size-28" }: { id: string; hasLogo: boolean; name: string; className?: string }) {
   const { client } = useAuth();
   const api = useMemo(() => createCustomersApi(client), [client]);
   const [loaded, setLoaded] = useState<Loaded | null>(null);
@@ -38,7 +38,7 @@ export function CustomerLogo({ id, hasLogo, name }: { id: string; hasLogo: boole
 
   return (
     <div
-      className="flex size-28 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-gray-200 bg-gray-50 text-gray-400"
+      className={`flex ${className} shrink-0 items-center justify-center overflow-hidden rounded-lg border border-gray-200 bg-gray-50 text-gray-400`}
       aria-busy={loading}
     >
       {loading ? (
