@@ -24,9 +24,9 @@ Status legend: ⬜ To Do · 🟦 In Progress · ✅ Done
 | E03 | Customers | ✅ | Done: US08–US11, T022–T030 (2026-11-06) |
 | E04 | Products and Units | ✅ | Done 2026-11-09: US12–US15, T031–T038 |
 | E05 | Stock | ✅ | Done 2026-11-09: US16 (T039–T041), US17 (T042–T044), US18 (T045–T046) |
-| E06 | Invoicing and GST | 🟦 | Approved: US19 approved (T047–T049); US20–US23 to be detailed |
-| E07 | Dashboard and Activity | ⬜ | Roadmap only |
-| E08 | Hardening, Data Migration and Deployment | ⬜ | Roadmap only |
+| E06 | Invoicing and GST | ✅ | Done 2026-12-11: US19–US23, T047–T058 |
+| E07 | Dashboard and Activity | ✅ | Done 2026-12-11: US24–US25, T059–T060 |
+| E08 | Hardening, Data Migration and Deployment | ✅ | Built 2026-12-11: US26–US27, T061–T064 (real-data import and Docker/CI not yet exercised, see doc 07) |
 
 ---
 
@@ -311,7 +311,7 @@ Make stock trustworthy: every change to a product's quantity goes through one se
 
 ## E06 — Invoicing and GST
 
-**Status:** 🟦 Approved 2026-11-09 (US19 approved; US20–US23 are detailed and approved one at a time)
+**Status:** ✅ Done 2026-12-11 (US19–US23)
 
 **Description**
 Issue GST invoices in one transaction: number, tax, lines and stock together or not at all. Replaces the old three-commit save (`InvoiceService.AddInvoiceAsync`), the GST procs and triggers, and the client-supplied invoice numbers; design in doc 03 §3.6–3.8, §5.2–5.4. Invoices are never edited or deleted: a mistake is cancelled (stock comes back) and issued again.
@@ -332,16 +332,16 @@ Issue GST invoices in one transaction: number, tax, lines and stock together or 
 
 | ID | Title | Covers | Status |
 |---|---|---|---|
-| US19 | Business profile | E06-AC1 | 🟦 Approved |
-| US20 | Tax calculator and invoice engine (API) | E06-AC2, AC3, AC4 | ⬜ (to be detailed) |
-| US21 | Cancel an invoice (API) | E06-AC5 | ⬜ (to be detailed) |
-| US22 | Create-invoice screen | E06-AC6 | ⬜ (to be detailed) |
-| US23 | Invoice list, details and cancel on screen | E06-AC7 | ⬜ (to be detailed) |
+| US19 | Business profile | E06-AC1 | ✅ |
+| US20 | Tax calculator and invoice engine (API) | E06-AC2, AC3, AC4 | ✅ (T050–T053) |
+| US21 | Cancel an invoice (API) | E06-AC5 | ✅ (T054) |
+| US22 | Create-invoice screen | E06-AC6 | ✅ (T055) |
+| US23 | Invoice list, details and cancel on screen | E06-AC7 | ✅ (T056–T058) |
 
 ### Tasks (simple list)
 
 - US19: T047 Business profile API and migration · T048 Business profile screen · T049 US19 check
-- US20 to US23: numbered and written when each story is planned (about 12 more tasks; the first is the tax calculator).
+- US20: T050 tax calculator · T051 collections · T052 create · T053 list, details, e-way bill. US21: T054 cancel. US22: T055 create screen. US23: T056 list screen · T057 details and cancel · T058 stock-history link and check.
 
 ### Decisions for E06 (approved 2026-11-09)
 
@@ -363,11 +363,26 @@ These answer doc 03 §8 questions 2 to 4; the defaults below are what the design
 
 ---
 
-## Roadmap-only epics (detailed when reached)
+## E07 — Dashboard and Activity
 
-| Epic | Scope in one line | Main data |
+**Status:** ✅ Done 2026-12-11 (US24 ✅ · US25 ✅)
+
+Counts and revenue for the current financial year, top customers, low-stock attention and a recent-activity feed. The feed reads the audit trail (not a second collection), so it always agrees with what was really changed. Tasks T059 (API) and T060 (screen), see doc 06.
+
+| ID | Acceptance criterion | Met |
 |---|---|---|
-| E07 Dashboard and Activity | Customer/product/invoice counts, top customers, recent activity feed | `activityLogs` + aggregations |
-| E08 Hardening, Data Migration and Deployment | Audit log interceptor, SQL Server → MongoDB ETL with reconciliation, Docker, CI, secret rotation | `auditLogs`, all |
+| E07-AC1 | `GET /dashboard/summary`, `/top-customers`, `/activity` give the figures, ranking and newest-first sentences with links. | ✅ |
+| E07-AC2 | The dashboard screen shows them with loading, error and empty states, and works at 360 px. | ✅ |
 
-> The audit service was pulled forward into E03 (T026); E08 keeps the data migration, reporting and hardening.
+## E08 — Hardening, Data Migration and Deployment
+
+**Status:** ✅ Built 2026-12-11 (US26 ✅ · US27 ✅). The audit trail was pulled forward into E03 (T026).
+
+| ID | Acceptance criterion | Met |
+|---|---|---|
+| E08-AC1 | The old database can be exported (SQL provided), dry-run, and imported into an empty MongoDB, with a reconciliation report (counts, monthly revenue, stock vs ledger, tax recomputation). | ✅ built and tested on synthetic data; ⬜ not yet run on the real export |
+| E08-AC2 | The JWT secret can be rotated without signing everyone out. | ✅ |
+| E08-AC3 | Docker images, a compose file for a replica-set MongoDB, a CI workflow and an operations guide exist. | ✅ written; ⬜ images and CI not yet run |
+| E08-AC4 | Backups, TLS, MongoDB roles and rotation are documented. | ✅ doc 07 |
+
+Still open (outside this build): invoice PDFs and the "interactive" documents (waiting for the agreed structure), a clean-up job for unattached files, a shared store for login rate limiting if more than one API instance is ever run.

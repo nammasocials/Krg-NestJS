@@ -1704,7 +1704,7 @@ Indexes: `users {username:1}` unique collation `{locale:'en',strength:2}`; `refr
 
 ## US19 — Business profile (E06)
 
-### T047 — Business profile API  ⬜
+### T047 — Business profile API  ✅ Done (2026-12-11)
 
 **Definition:** One settings document `_id: "businessProfile"` that the tax rules and invoices read.
 
@@ -1725,9 +1725,13 @@ Indexes: `users {username:1}` unique collation `{locale:'en',strength:2}`; `refr
 
 **Verification:** e2e tests; curl: 404, save, read, change prefix, logo.
 
+**Result (as built)**
+- Migration `20261110100000-create-settings.mjs`; `api/src/settings/` (schema, service, logo service, controller, DTO); `GET/PUT /settings/business-profile` and `PUT/GET/DELETE …/logo`. The audit entity is `Setting`. Saving unchanged values writes no audit row. `invoicePrefix` is upper-cased; unknown fields (including `stateCode`) get `400` naming the field.
+- 14 e2e tests (create, replace, no-op save, validation edges, GSTIN state code, logo upload/download/removal, audit rows, 404, 401) and the shared samples test (`shared/business-rules.samples.json`) pass.
+
 ---
 
-### T048 — Business profile screen  ⬜
+### T048 — Business profile screen  ✅ Done (2026-12-11)
 
 **Definition:** `/settings/business` lets staff enter and change the profile.
 
@@ -1745,9 +1749,13 @@ Indexes: `users {username:1}` unique collation `{locale:'en',strength:2}`; `refr
 
 **Verification:** unit tests; browser: empty state, save, edit, bad GSTIN, logo; 360 px.
 
+**Result (as built)**
+- `/settings/business` (menu item "Settings"): empty-state notice, GSTIN with live state name, prefix, footer, logo picker (enabled once the profile exists), messages on blur, API field errors mapped, "Saving…", unsaved-changes guard, toasts. `/settings` is also protected in `proxy.ts`.
+- Browser check (mock database): bad GSTIN message, state "Karnataka (29)" shown while typing, save succeeded and the create-invoice screen then opened. Rules are tested against the shared samples (`business-schema.test.ts`).
+
 ---
 
-### T049 — US19 check  ⬜
+### T049 — US19 check  ✅ Done (2026-12-11)
 
 **Definition:** The story works end to end and is documented.
 
@@ -1761,3 +1769,107 @@ Indexes: `users {username:1}` unique collation `{locale:'en',strength:2}`; `refr
 **Files (intended):** none expected.
 
 **Verification:** the walk-through above at 360 px and desktop width.
+
+**Result (as built, T049)**
+- API lint, typecheck and tests pass; web lint, typecheck, tests and build pass (final counts in the E08 check, T064).
+- Browser walk-through at desktop width and 360 px (no horizontal scroll): empty state, save, reload shows saved values and derived state.
+- Not done in the browser: logo upload/removal (covered by the e2e tests only).
+
+---
+
+## US20 — Tax calculator and invoice engine (E06)
+
+### T050 — Tax calculator and shared samples  ✅ Done (2026-12-11)
+**Definition:** One calculator for CGST + SGST / IGST in whole paise, half-up, with a whole-rupee round-off, copied into the web app and tested against the same sample file.
+**Acceptance criteria**
+- T050-AC1: `calculateTax(supplyType, lines)` (`api/src/invoices/tax-calculator.ts`) works in BigInt: same state → CGST and SGST each at half the slab (rounded separately); other state → IGST; round-off gives a whole-rupee total with `grandTotal = subtotal + taxes + roundOff`.
+- T050-AC2: Amounts that do not fit a safe integer raise `TaxOverflowError` (the API answers `400`).
+- T050-AC3: `shared/tax-rules.samples.json` (10 cases incl. 0.25 % slab, exact-half round-off, mixed slabs, large amount, overflow) is checked by `tax-calculator.spec.ts` (API) and `tax-calculator.test.ts` (web, with its own copy of the code).
+**DB / UI / API:** none. **Files:** `api/src/invoices/{tax-calculator.ts,fy.ts}` (+specs), `web/src/features/invoices/tax-calculator.ts`, `shared/tax-rules.samples.json`.
+**Result (as built):** all samples pass on both sides (expected values were produced by the API code and hand-checked on four of them, e.g. ₹1,050 at 5 % intra = 26 + 26, round-off −2).
+
+### T051 — `invoices` and `invoiceCounters`  ✅ Done (2026-12-11)
+**Definition:** Collections and indexes of doc 03 §3.6–3.7.
+**Acceptance criteria**
+- T051-AC1: Migration `20261110110000-create-invoices.mjs` creates both collections and the indexes `invoiceNo` (unique), `customerId+invoiceDate`, `invoiceDate+_id`, `status+invoiceDate`.
+- T051-AC2: The invoice schema holds the customer snapshot, items with copied product details and `stockQuantity` (pieces), totals, optional e-way bill file and cancel fields.
+**Result (as built):** `invoice.schema.ts`; the e2e test checks the migration's indexes.
+
+### T052 — `POST /invoices`  ✅ Done (2026-12-11)
+**Definition:** Issue an invoice in one transaction.
+**Acceptance criteria**
+- T052-AC1: Number `{prefix}/{financial year}/{00001}` from `invoiceCounters` inside the transaction (gap-free: a failed invoice uses no number). Financial year April–March by the invoice's India date.
+- T052-AC2: Supply type from the customer's state vs the business profile; prices, names, HSN, unit and rate copied from the product; the customer's details copied as a snapshot.
+- T052-AC3: One `SALE` movement per line in pieces (3 packs = −30), each linked to the invoice; `409 INSUFFICIENT_STOCK` names the product and nothing is saved; parallel requests for the last units cannot oversell.
+- T052-AC4: `409 BUSINESS_PROFILE_MISSING`; `400` for unknown/deleted customer, inactive/deleted product, duplicate product, 0 or more than 50 lines, quantity not a whole number 1–100 000, bad/future/other-financial-year date, unknown fields. An audit row `invoice`/`CREATE`.
+**Result (as built):** `invoices.service.ts`, `invoices.controller.ts`; e2e tests include the parallel-stock case (6 requests for 3 units: 3 succeed, numbers 1–3).
+
+### T053 — List, details and e-way bill  ✅ Done (2026-12-11)
+- `GET /invoices` (search by number or customer name, status, customer, from/to dates, sort by date or total, pages of 10/25/50), `GET /invoices/:id`, `PUT/GET/DELETE /invoices/:id/eway-bill` (JPEG/PNG/WebP via the shared upload rules; not for a cancelled invoice; audited). The e-way bill is attached after the invoice is created (one extra request) rather than inside the create call, so `POST /invoices` stays plain JSON.
+- Result: e2e tests for filters, paging, 400s, 404s and the file lifecycle.
+
+---
+
+## US21 — Cancel an invoice (E06)
+
+### T054 — `POST /invoices/:id/cancel`  ✅ Done (2026-12-11)
+- Body `{ reason }` (3–300 characters). One transaction: conditional status change (so two parallel cancels cannot both return stock), one `SALE_CANCEL` movement per line (+pieces, linked to the invoice), audit row `CANCEL`. Second cancel → `409 INVOICE_ALREADY_CANCELLED`. Works when a product was deleted after the sale (`StockService.apply` got an `allowDeleted` option used only here). ADMIN and SUPER_ADMIN may both cancel (decision 11).
+- Result: e2e tests: stock back, rows, audit, deleted product, parallel cancels (3 requests: 1 success), 400/404.
+
+---
+
+## US22 — Create-invoice screen (E06)
+
+### T055 — `/invoice/new`  ✅ Done (2026-12-11)
+- Customer search, product search (active only), quantities with per-line stock checks, live totals from the copied calculator (CGST+SGST or IGST by the chosen customer's state), invoice date (today or earlier in the financial year), optional e-way bill image, API refusals shown on the right line (`INSUFFICIENT_STOCK` matched by product name, `items.N…` messages by line). Without a business profile the page points to Settings.
+- Result: browser check on the mock database: other-state customer gave IGST, round-off shown, invoice `KRG/2026-27/00001` issued and opened; 360 px has no horizontal scroll. Not checked in the browser: server refusals on a line, e-way bill attach during create.
+
+---
+
+## US23 — Invoice list, details and cancel on screen (E06)
+
+### T056 — `/invoice`  ✅ Done (2026-12-11)
+- Search, status and date filters, paging, table from 768 px and cards below, loading/empty/error states. (Filters are held in the page, not in the address bar.)
+
+### T057 — `/invoice/[id]`  ✅ Done (2026-12-11)
+- The on-screen invoice: customer, lines, tax split by supply type, round-off, total; e-way bill attach / view / replace / remove; cancel with a reason and a confirm dialog; cancelled invoices show the reason and stay visible.
+- Result: browser check: cancel flow end to end (stock returned, banner shown).
+
+### T058 — Stock history link and E06 check  ✅ Done (2026-12-11)
+- A sale row in a product's stock history links to its invoice. E06 acceptance criteria all met (see doc 04); e2e: stock history API lists the sale with its `invoiceId`.
+
+---
+
+# Epic E07 — Dashboard and Activity
+
+## US24 — Dashboard API
+### T059 — Summary, top customers and activity feed  ✅ Done (2026-12-11)
+- `GET /dashboard/summary` (customers, products with low/out-of-stock counts — low = 10 pieces or fewer —, invoices issued/cancelled/today and revenue for the current financial year), `GET /dashboard/top-customers?limit` (issued invoices this year, by amount), `GET /dashboard/activity?limit` (newest first; 1–50).
+- Decision: the feed is built from `auditLogs` (one source of truth, written in the same transaction as each change) instead of a separate `activityLogs` collection. Descriptions come from `dashboard/activity.ts` ("Issued invoice KRG/…", "Changed stock of product Pen"); stock entries, which record no name, are looked up. Migration `20261111100000-audit-recent-index.mjs` adds the `createdAt` index.
+- Result: e2e and unit tests (empty system, counts, revenue excluding cancelled, ranking, ordering, limits, 401).
+
+## US25 — Dashboard screen
+### T060 — `/dashboard`  ✅ Done (2026-12-11)
+- Tiles (revenue, invoices, customers, products), a stock-attention notice, top customers, recent activity with links. Browser check on desktop (values matched the data: ₹3,939.00, 1 invoice, 1 running low) and 360 px (no horizontal scroll).
+
+---
+
+# Epic E08 — Hardening, Data Migration and Deployment
+
+## US26 — Move the old data
+### T061 — Mapping and import  ✅ Done (2026-12-11)
+- `api/src/etl/`: pure mapping functions (`transform.ts`), an importer (`import.service.ts`) and the command `pnpm db:import -- --dir <folder> [--dry-run] [--report file]`; `api/etl/export-legacy.sql` exports the six old tables as JSON (images as base64). Rules in `api/etl/README.md`. Refuses to import into a database that already has customers, products or invoices; skips users that already exist.
+- Result: 43 unit tests and an e2e test (dry run writes nothing; real run keeps legacy invoice numbers, attaches files, sets counters, a migrated SHA-512 user can sign in; duplicates become deleted rows; export-file reading incl. UTF-16).
+
+### T062 — Reconciliation  ✅ Done (2026-12-11)
+- Report with per-table counts (old = migrated + rejected), monthly revenue old vs new, product stock vs ledger, every invoice recomputed with the new calculator, all rejects and warnings; exit code 3 when anything differs.
+- **Not verified against real data:** nobody had the old database's export available here. The export queries follow the table scripts in `Krg-WebAPI/DBScripts`; run the dry run on a real export and read the report before trusting the mapping (address splitting and the two `InvProducts` script variants are the likeliest surprises).
+
+## US27 — Hardening and deployment
+### T063 — Secret rotation  ✅ Done (2026-12-11)
+- `JWT_ACCESS_SECRET_PREVIOUS` (optional, 32+ characters, must differ): tokens signed with it are still accepted, never issued. Procedure in doc 07 §5. Tests: guard accepts current and previous, refuses others and the old one once removed; env rules.
+
+### T064 — Containers, CI and the whole check  ✅ Done (2026-12-11)
+- `api/Dockerfile`, `web/Dockerfile` (Next.js standalone output), `docker-compose.yml` (replica-set MongoDB with key file, `migrate` job, api, web), `.env.docker.example`, `.github/workflows/ci.yml`, doc 07.
+- Whole-build check (2026-12-11): API lint, typecheck and 889 tests (50 suites) pass; web lint, typecheck, 389 tests (30 files) and production build pass.
+- Verified: `pnpm deploy --prod` of the API produces the files the image copies; `next build` with `output: "standalone"` produces `web/server.js`. **Not verified:** the Docker builds and the compose stack themselves (no Docker daemon was running), and CI has never run on GitHub.

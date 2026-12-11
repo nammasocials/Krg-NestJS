@@ -381,7 +381,7 @@ Status legend: ⬜ To Do · 🟦 In Progress · ✅ Done
 
 ## US19 — Business profile (E06)
 
-**Status:** 🟦 Approved 2026-11-09, not started (T047 ⬜ · T048 ⬜ · T049 ⬜)
+**Status:** ✅ Done 2026-12-11 (T047 ✅ · T048 ✅ · T049 ✅)
 **Story:** As a staff member, I can enter our business details once (name, GSTIN, address, logo, invoice footer and prefix) so that invoices know who is selling and whether a sale is same-state or other-state.
 
 **Covered epic ACs**
@@ -394,3 +394,18 @@ Status legend: ⬜ To Do · 🟦 In Progress · ✅ Done
 | T047 | `settings` collection (migration) and `GET`/`PUT /settings/business-profile`: validated, audited, GSTIN-derived state code, logo through the shared file storage. |
 | T048 | Settings screen `/settings/business`: form with logo picker, field errors, unsaved-changes guard, "not set up yet" state, menu entry. |
 | T049 | Whole-story check: tests, build, browser walk-through, docs. |
+
+---
+
+## US20–US27 (summary; details and results in doc 06)
+
+| Story | As a staff member I can… | Tasks | Status |
+|---|---|---|---|
+| US20 | issue a GST invoice that takes its number, tax, stock and audit row in one step, and list, open and attach an e-way bill to invoices | T050–T053 | ✅ |
+| US21 | cancel an invoice with a reason and get its stock back, once | T054 | ✅ |
+| US22 | create an invoice on screen with live totals and line-level refusals | T055 | ✅ |
+| US23 | find invoices, open one as the on-screen invoice, and cancel it; see each sale from the stock history | T056–T058 | ✅ |
+| US24 | read counts, revenue, top customers and recent activity from the API | T059 | ✅ |
+| US25 | see them on the dashboard | T060 | ✅ |
+| US26 | move the old system's data in and see whether it adds up | T061–T062 | ✅ (synthetic data) |
+| US27 | run the system from containers, with CI and a secret-rotation procedure | T063–T064 | ✅ (not yet run) |

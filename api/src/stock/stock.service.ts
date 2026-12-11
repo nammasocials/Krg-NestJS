@@ -14,6 +14,8 @@ export interface ApplyStock {
   invoiceId?: string | Types.ObjectId;
   note?: string;
   actorId: string;
+  /** Cancelling a sale must still return stock to a product that was deleted since. */
+  allowDeleted?: boolean;
 }
 
 /**
@@ -38,13 +40,13 @@ export class StockService {
     const updated = await this.products.findOneAndUpdate(
       // For additions the condition is always true; for removals it is "enough on hand".
       // and the balance after the change may not pass the limit.
-      { _id: input.productId, isDeleted: false, "stock.qtyOnHand": { $gte: -delta, $lte: MAX_BALANCE - delta } },
+      { _id: input.productId, ...(input.allowDeleted ? {} : { isDeleted: false }), "stock.qtyOnHand": { $gte: -delta, $lte: MAX_BALANCE - delta } },
       { $inc: { "stock.qtyOnHand": delta } },
       { new: true, session },
     );
 
     if (!updated) {
-      const product = await this.products.findOne({ _id: input.productId, isDeleted: false }, { name: 1, stock: 1 }, { session }).lean();
+      const product = await this.products.findOne({ _id: input.productId, ...(input.allowDeleted ? {} : { isDeleted: false }) }, { name: 1, stock: 1 }, { session }).lean();
       if (!product) throw new NotFoundException("Product not found");
       const onHand = product.stock?.qtyOnHand ?? 0;
       if (onHand + delta > MAX_BALANCE) throw new StockLimitExceededError(product.name, onHand, MAX_BALANCE);

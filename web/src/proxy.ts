@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { SESSION_HINT_COOKIE } from "@/lib/auth/session-hint";
 
-const PRIVATE_PREFIXES = ["/dashboard", "/invoice", "/product", "/customer", "/report"];
+const PRIVATE_PREFIXES = ["/dashboard", "/invoice", "/product", "/customer", "/report", "/settings"];
 
 const isPrivate = (path: string) => PRIVATE_PREFIXES.some((p) => path === p || path.startsWith(`${p}/`));
 

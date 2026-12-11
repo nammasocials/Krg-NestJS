@@ -1,0 +1,72 @@
+# Prod-like run on one machine:  docker compose up --build
+# Needs a .env next to this file (copy .env.docker.example). MongoDB runs as a one-node replica set,
+# which transactions require. Put TLS in front (Nginx or Caddy) before exposing this to the internet.
+services:
+  mongo:
+    image: mongo:8
+    command: ["--replSet", "rs0", "--bind_ip_all", "--keyFile", "/data/keyfile/mongo.key"]
+    restart: unless-stopped
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_ROOT_USER}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD}
+    volumes:
+      - mongo-data:/data/db
+      - mongo-key:/data/keyfile
+    depends_on:
+      mongo-keygen:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "mongosh", "-u", "${MONGO_ROOT_USER}", "-p", "${MONGO_ROOT_PASSWORD}", "--authenticationDatabase", "admin", "--quiet", "--eval", "try { rs.status().ok } catch (e) { rs.initiate({_id:'rs0',members:[{_id:0,host:'mongo:27017'}]}).ok }"]
+      interval: 5s
+      timeout: 10s
+      retries: 20
+
+  # Creates the replica-set key file once (MongoDB needs one when authentication is on).
+  mongo-keygen:
+    image: mongo:8
+    entrypoint: ["bash", "-c", "[ -f /data/keyfile/mongo.key ] || (openssl rand -base64 756 > /data/keyfile/mongo.key); chmod 400 /data/keyfile/mongo.key; chown 999:999 /data/keyfile/mongo.key"]
+    volumes:
+      - mongo-key:/data/keyfile
+
+  # One-shot: creates collections and indexes. Re-run after every release that adds a migration.
+  migrate:
+    build: { context: ., dockerfile: api/Dockerfile }
+    command: ["node", "node_modules/migrate-mongo/bin/migrate-mongo.js", "up", "-f", "migrate-mongo-config.mjs"]
+    environment:
+      MONGODB_URI: mongodb://${MONGO_ROOT_USER}:${MONGO_ROOT_PASSWORD}@mongo:27017/krg?authSource=admin&replicaSet=rs0
+    depends_on:
+      mongo: { condition: service_healthy }
+
+  api:
+    build: { context: ., dockerfile: api/Dockerfile }
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      DB_MODE: real
+      MONGODB_URI: mongodb://${MONGO_ROOT_USER}:${MONGO_ROOT_PASSWORD}@mongo:27017/krg?authSource=admin&replicaSet=rs0
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET}
+      JWT_ACCESS_SECRET_PREVIOUS: ${JWT_ACCESS_SECRET_PREVIOUS:-}
+      CORS_ORIGIN: ${PUBLIC_URL}
+      TRUST_PROXY: ${TRUST_PROXY:-1}
+      SEED_ADMIN_USERNAME: ${SEED_ADMIN_USERNAME:-admin}
+      SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:-}
+    volumes:
+      - uploads:/data/uploads
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+  web:
+    build:
+      context: .
+      dockerfile: web/Dockerfile
+      args: { API_BASE_URL: "http://api:5000" }
+    restart: unless-stopped
+    ports:
+      - "${WEB_PORT:-4000}:4000"
+    depends_on:
+      - api
+
+volumes:
+  mongo-data:
+  mongo-key:
+  uploads:

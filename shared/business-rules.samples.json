@@ -1,0 +1,19 @@
+{
+  "_about": "Sample values for the business profile rules, read by api/src/settings/rules-samples.spec.ts and web/src/features/settings/business-schema.test.ts so the two cannot drift apart.",
+  "invoicePrefix": [
+    { "value": "KRG", "valid": true },
+    { "value": "krg", "valid": true, "note": "upper-cased first" },
+    { "value": "A1", "valid": true },
+    { "value": "ABCDEFGHIJ", "valid": true },
+    { "value": "K", "valid": false },
+    { "value": "ABCDEFGHIJK", "valid": false },
+    { "value": "KR-G", "valid": false },
+    { "value": "KR G", "valid": false },
+    { "value": "", "valid": false }
+  ],
+  "address": [
+    { "value": "12 Main Rd", "valid": true },
+    { "value": "abcd", "valid": false },
+    { "value": "    ab    ", "valid": false }
+  ]
+}

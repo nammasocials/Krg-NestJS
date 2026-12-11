@@ -14,6 +14,9 @@ export const envSchema = z
     MOCK_DB_PORT: z.coerce.number().int().min(1024).max(65535).default(27018),
     MOCK_DB_VERSION: z.preprocess(emptyToUndefined, z.string().optional()),
     JWT_ACCESS_SECRET: z.string().min(32, "must be at least 32 characters"),
+    // Secret rotation: put the old secret here while moving to a new JWT_ACCESS_SECRET; remove it once
+    // JWT_ACCESS_TTL has passed (access tokens are short-lived; refresh tokens are not affected).
+    JWT_ACCESS_SECRET_PREVIOUS: z.preprocess(emptyToUndefined, z.string().min(32, "must be at least 32 characters").optional()),
     JWT_ACCESS_TTL: z.string().regex(/^\d+[smhd]$/, "must look like 15m, 1h or 30s").default("15m"),
     REFRESH_TTL_DAYS: z.coerce.number().int().min(1).max(90).default(7),
     // Uploaded files live on local disk, outside any public folder. Back this up together with the database.
@@ -34,6 +37,10 @@ export const envSchema = z
     SEED_ADMIN_USERNAME: z.string().regex(USERNAME_PATTERN, "must be 5-20 letters/digits, starting with a letter").default("admin"),
     SEED_ADMIN_PASSWORD: z.preprocess(emptyToUndefined, z.string().min(8, "must be at least 8 characters").optional()),
     SEED_ADMIN_FULL_NAME: z.string().min(1).default("Administrator"),
+  })
+  .refine((env) => env.JWT_ACCESS_SECRET_PREVIOUS !== env.JWT_ACCESS_SECRET, {
+    path: ["JWT_ACCESS_SECRET_PREVIOUS"],
+    message: "must differ from JWT_ACCESS_SECRET (remove it when not rotating)",
   })
   .refine((env) => env.DB_MODE !== "real" || !!env.MONGODB_URI, {
     path: ["MONGODB_URI"],

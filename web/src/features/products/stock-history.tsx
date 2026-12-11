@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/shared/button";
@@ -26,13 +27,17 @@ function Change({ quantity }: { quantity: number }) {
   return <span className={`font-medium tabular-nums ${changeClass(quantity)}`}>{formatChange(quantity)}</span>;
 }
 
-/** The note (a reason for adjustments). Sales show "Invoice" until E06 links them. */
+/** The note (a reason for adjustments). Sales link to their invoice. */
 function Note({ m }: { m: StockMovement }) {
   if (!m.note && !m.invoiceId) return <span className="text-gray-400">—</span>;
   return (
     <span className="break-words">
-      {m.invoiceId && <span className="text-gray-600">Invoice{m.note ? " · " : ""}</span>}
-      {m.note}
+      {m.invoiceId && (
+        <Link href={`/invoice/${m.invoiceId}`} className="text-brand-primary hover:underline">
+          Invoice{m.note ? " " + m.note : ""}
+        </Link>
+      )}
+      {m.invoiceId ? null : m.note}
     </span>
   );
 }

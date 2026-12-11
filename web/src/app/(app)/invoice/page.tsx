@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
-import { PagePlaceholder } from "@/components/layout/page-placeholder";
+import { InvoiceList } from "@/features/invoices/invoice-list";
 
 export const metadata: Metadata = { title: "Invoices" };
 
 export default function InvoicesPage() {
-  return <PagePlaceholder title="Invoices" />;
+  return <InvoiceList />;
 }

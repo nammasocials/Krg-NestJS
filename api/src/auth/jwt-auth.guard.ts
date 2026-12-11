@@ -1,6 +1,8 @@
 import { CanActivate, ExecutionContext, Injectable, UnauthorizedException } from "@nestjs/common";
+import { ConfigService } from "@nestjs/config";
 import { Reflector } from "@nestjs/core";
 import { JwtService } from "@nestjs/jwt";
+import type { Env } from "../config/env.schema";
 import { ROLES } from "../users/roles";
 import type { AuthenticatedRequest } from "./auth-user";
 import { IS_PUBLIC_KEY } from "./decorators";
@@ -13,6 +15,7 @@ export class JwtAuthGuard implements CanActivate {
   constructor(
     private readonly reflector: Reflector,
     private readonly jwt: JwtService,
+    private readonly config: ConfigService<Env, true>,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -25,7 +28,7 @@ export class JwtAuthGuard implements CanActivate {
 
     try {
       // Pin the algorithm so a token cannot choose its own (for example "none").
-      const payload = await this.jwt.verifyAsync<{ sub?: unknown; role?: unknown }>(token, { algorithms: ["HS256"] });
+      const payload = await this.verify(token);
       if (typeof payload.sub !== "string" || !ROLES.includes(payload.role as (typeof ROLES)[number])) {
         throw new Error("unexpected token payload");
       }
@@ -33,6 +36,18 @@ export class JwtAuthGuard implements CanActivate {
       return true;
     } catch {
       throw new UnauthorizedException(AUTH_REQUIRED);
+    }
+  }
+
+  /** Current secret first; during a secret rotation the previous one is also accepted (never used for signing). */
+  private async verify(token: string): Promise<{ sub?: unknown; role?: unknown }> {
+    const options = { algorithms: ["HS256" as const] };
+    try {
+      return await this.jwt.verifyAsync(token, options);
+    } catch (err) {
+      const previous = this.config.get("JWT_ACCESS_SECRET_PREVIOUS", { infer: true });
+      if (!previous) throw err;
+      return this.jwt.verifyAsync(token, { ...options, secret: previous });
     }
   }
 

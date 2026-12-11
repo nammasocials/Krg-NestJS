@@ -1,0 +1,421 @@
+{
+ "_about": "Tax calculation samples read by api/src/invoices/tax-calculator.spec.ts and web/src/features/invoices/tax-calculator.test.ts. Money is whole paise.",
+ "cases": [
+  {
+   "name": "intra 18% single line",
+   "supplyType": "INTRA",
+   "lines": [
+    {
+     "quantity": 2,
+     "unitPrice": 50000,
+     "gstRate": 18
+    }
+   ],
+   "expected": {
+    "items": [
+     {
+      "taxableAmount": 100000,
+      "gstRate": 18,
+      "cgstRate": 9,
+      "cgstAmount": 9000,
+      "sgstRate": 9,
+      "sgstAmount": 9000,
+      "igstRate": 0,
+      "igstAmount": 0,
+      "lineTotal": 118000
+     }
+    ],
+    "totals": {
+     "subtotal": 100000,
+     "cgst": 9000,
+     "sgst": 9000,
+     "igst": 0,
+     "roundOff": 0,
+     "grandTotal": 118000
+    }
+   }
+  },
+  {
+   "name": "inter 18% single line",
+   "supplyType": "INTER",
+   "lines": [
+    {
+     "quantity": 2,
+     "unitPrice": 50000,
+     "gstRate": 18
+    }
+   ],
+   "expected": {
+    "items": [
+     {
+      "taxableAmount": 100000,
+      "gstRate": 18,
+      "cgstRate": 0,
+      "cgstAmount": 0,
+      "sgstRate": 0,
+      "sgstAmount": 0,
+      "igstRate": 18,
+      "igstAmount": 18000,
+      "lineTotal": 118000
+     }
+    ],
+    "totals": {
+     "subtotal": 100000,
+     "cgst": 0,
+     "sgst": 0,
+     "igst": 18000,
+     "roundOff": 0,
+     "grandTotal": 118000
+    }
+   }
+  },
+  {
+   "name": "intra 5% rounds half up",
+   "supplyType": "INTRA",
+   "lines": [
+    {
+     "quantity": 1,
+     "unitPrice": 1050,
+     "gstRate": 5
+    }
+   ],
+   "expected": {
+    "items": [
+     {
+      "taxableAmount": 1050,
+      "gstRate": 5,
+      "cgstRate": 2.5,
+      "cgstAmount": 26,
+      "sgstRate": 2.5,
+      "sgstAmount": 26,
+      "igstRate": 0,
+      "igstAmount": 0,
+      "lineTotal": 1102
+     }
+    ],
+    "totals": {
+     "subtotal": 1050,
+     "cgst": 26,
+     "sgst": 26,
+     "igst": 0,
+     "roundOff": -2,
+     "grandTotal": 1100
+    }
+   }
+  },
+  {
+   "name": "inter 0.25% small amount",
+   "supplyType": "INTER",
+   "lines": [
+    {
+     "quantity": 3,
+     "unitPrice": 199,
+     "gstRate": 0.25
+    }
+   ],
+   "expected": {
+    "items": [
+     {
+      "taxableAmount": 597,
+      "gstRate": 0.25,
+      "cgstRate": 0,
+      "cgstAmount": 0,
+      "sgstRate": 0,
+      "sgstAmount": 0,
+      "igstRate": 0.25,
+      "igstAmount": 1,
+      "lineTotal": 598
+     }
+    ],
+    "totals": {
+     "subtotal": 597,
+     "cgst": 0,
+     "sgst": 0,
+     "igst": 1,
+     "roundOff": 2,
+     "grandTotal": 600
+    }
+   }
+  },
+  {
+   "name": "intra 0.25% halves",
+   "supplyType": "INTRA",
+   "lines": [
+    {
+     "quantity": 1,
+     "unitPrice": 100000,
+     "gstRate": 0.25
+    }
+   ],
+   "expected": {
+    "items": [
+     {
+      "taxableAmount": 100000,
+      "gstRate": 0.25,
+      "cgstRate": 0.125,
+      "cgstAmount": 125,
+      "sgstRate": 0.125,
+      "sgstAmount": 125,
+      "igstRate": 0,
+      "igstAmount": 0,
+      "lineTotal": 100250
+     }
+    ],
+    "totals": {
+     "subtotal": 100000,
+     "cgst": 125,
+     "sgst": 125,
+     "igst": 0,
+     "roundOff": 50,
+     "grandTotal": 100300
+    }
+   }
+  },
+  {
+   "name": "intra 0% line",
+   "supplyType": "INTRA",
+   "lines": [
+    {
+     "quantity": 5,
+     "unitPrice": 1234,
+     "gstRate": 0
+    }
+   ],
+   "expected": {
+    "items": [
+     {
+      "taxableAmount": 6170,
+      "gstRate": 0,
+      "cgstRate": 0,
+      "cgstAmount": 0,
+      "sgstRate": 0,
+      "sgstAmount": 0,
+      "igstRate": 0,
+      "igstAmount": 0,
+      "lineTotal": 6170
+     }
+    ],
+    "totals": {
+     "subtotal": 6170,
+     "cgst": 0,
+     "sgst": 0,
+     "igst": 0,
+     "roundOff": 30,
+     "grandTotal": 6200
+    }
+   }
+  },
+  {
+   "name": "intra mixed slabs with round-off",
+   "supplyType": "INTRA",
+   "lines": [
+    {
+     "quantity": 3,
+     "unitPrice": 3333,
+     "gstRate": 12
+    },
+    {
+     "quantity": 7,
+     "unitPrice": 4567,
+     "gstRate": 28
+    },
+    {
+     "quantity": 1,
+     "unitPrice": 999,
+     "gstRate": 3
+    }
+   ],
+   "expected": {
+    "items": [
+     {
+      "taxableAmount": 9999,
+      "gstRate": 12,
+      "cgstRate": 6,
+      "cgstAmount": 600,
+      "sgstRate": 6,
+      "sgstAmount": 600,
+      "igstRate": 0,
+      "igstAmount": 0,
+      "lineTotal": 11199
+     },
+     {
+      "taxableAmount": 31969,
+      "gstRate": 28,
+      "cgstRate": 14,
+      "cgstAmount": 4476,
+      "sgstRate": 14,
+      "sgstAmount": 4476,
+      "igstRate": 0,
+      "igstAmount": 0,
+      "lineTotal": 40921
+     },
+     {
+      "taxableAmount": 999,
+      "gstRate": 3,
+      "cgstRate": 1.5,
+      "cgstAmount": 15,
+      "sgstRate": 1.5,
+      "sgstAmount": 15,
+      "igstRate": 0,
+      "igstAmount": 0,
+      "lineTotal": 1029
+     }
+    ],
+    "totals": {
+     "subtotal": 42967,
+     "cgst": 5091,
+     "sgst": 5091,
+     "igst": 0,
+     "roundOff": -49,
+     "grandTotal": 53100
+    }
+   }
+  },
+  {
+   "name": "inter mixed slabs with round-off",
+   "supplyType": "INTER",
+   "lines": [
+    {
+     "quantity": 3,
+     "unitPrice": 3333,
+     "gstRate": 12
+    },
+    {
+     "quantity": 7,
+     "unitPrice": 4567,
+     "gstRate": 28
+    },
+    {
+     "quantity": 1,
+     "unitPrice": 999,
+     "gstRate": 3
+    }
+   ],
+   "expected": {
+    "items": [
+     {
+      "taxableAmount": 9999,
+      "gstRate": 12,
+      "cgstRate": 0,
+      "cgstAmount": 0,
+      "sgstRate": 0,
+      "sgstAmount": 0,
+      "igstRate": 12,
+      "igstAmount": 1200,
+      "lineTotal": 11199
+     },
+     {
+      "taxableAmount": 31969,
+      "gstRate": 28,
+      "cgstRate": 0,
+      "cgstAmount": 0,
+      "sgstRate": 0,
+      "sgstAmount": 0,
+      "igstRate": 28,
+      "igstAmount": 8951,
+      "lineTotal": 40920
+     },
+     {
+      "taxableAmount": 999,
+      "gstRate": 3,
+      "cgstRate": 0,
+      "cgstAmount": 0,
+      "sgstRate": 0,
+      "sgstAmount": 0,
+      "igstRate": 3,
+      "igstAmount": 30,
+      "lineTotal": 1029
+     }
+    ],
+    "totals": {
+     "subtotal": 42967,
+     "cgst": 0,
+     "sgst": 0,
+     "igst": 10181,
+     "roundOff": -48,
+     "grandTotal": 53100
+    }
+   }
+  },
+  {
+   "name": "round-off exactly half goes up",
+   "supplyType": "INTER",
+   "lines": [
+    {
+     "quantity": 1,
+     "unitPrice": 4250,
+     "gstRate": 0
+    }
+   ],
+   "expected": {
+    "items": [
+     {
+      "taxableAmount": 4250,
+      "gstRate": 0,
+      "cgstRate": 0,
+      "cgstAmount": 0,
+      "sgstRate": 0,
+      "sgstAmount": 0,
+      "igstRate": 0,
+      "igstAmount": 0,
+      "lineTotal": 4250
+     }
+    ],
+    "totals": {
+     "subtotal": 4250,
+     "cgst": 0,
+     "sgst": 0,
+     "igst": 0,
+     "roundOff": 50,
+     "grandTotal": 4300
+    }
+   }
+  },
+  {
+   "name": "large amount",
+   "supplyType": "INTRA",
+   "lines": [
+    {
+     "quantity": 1000,
+     "unitPrice": 99999999999,
+     "gstRate": 28
+    }
+   ],
+   "expected": {
+    "items": [
+     {
+      "taxableAmount": 99999999999000,
+      "gstRate": 28,
+      "cgstRate": 14,
+      "cgstAmount": 13999999999860,
+      "sgstRate": 14,
+      "sgstAmount": 13999999999860,
+      "igstRate": 0,
+      "igstAmount": 0,
+      "lineTotal": 127999999998720
+     }
+    ],
+    "totals": {
+     "subtotal": 99999999999000,
+     "cgst": 13999999999860,
+     "sgst": 13999999999860,
+     "igst": 0,
+     "roundOff": -20,
+     "grandTotal": 127999999998700
+    }
+   }
+  }
+ ],
+ "overflow": [
+  {
+   "supplyType": "INTRA",
+   "lines": [
+    {
+     "quantity": 100000,
+     "unitPrice": 99999999999,
+     "gstRate": 28
+    }
+   ]
+  }
+ ]
+}

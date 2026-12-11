@@ -13,6 +13,7 @@
     "db:status": "node --env-file-if-exists=.env ./node_modules/migrate-mongo/bin/migrate-mongo.js status -f migrate-mongo-config.mjs",
     "db:down": "node --env-file-if-exists=.env ./node_modules/migrate-mongo/bin/migrate-mongo.js down -f migrate-mongo-config.mjs",
     "db:seed": "node --env-file-if-exists=.env dist/seed.js",
+    "db:import": "node --env-file-if-exists=.env dist/etl.js",
     "db:create": "node ./node_modules/migrate-mongo/bin/migrate-mongo.js create -f migrate-mongo-config.mjs"
   },
   "packageManager": "pnpm@12.16.1",
