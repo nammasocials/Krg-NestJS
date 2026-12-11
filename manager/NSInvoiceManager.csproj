@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- NS Invoice Manager: Windows control panel for the invoice system.
+       .NET Framework 4.8 is built into Windows 10/11, so the exe runs with nothing extra installed.
+       Build:    dotnet build manager -c Release
+       Publish:  dotnet publish manager -c Release -o <folder>    (NSInvoiceManager.exe is in that folder) -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <AssemblyName>NSInvoiceManager</AssemblyName>
+    <RootNamespace>NSInvoiceManager</RootNamespace>
+    <Product>NS Invoice Manager</Product>
+    <AssemblyTitle>NS Invoice Manager</AssemblyTitle>
+    <Version>1.0.0</Version>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <Deterministic>true</Deterministic>
+    <DebugType>none</DebugType>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+  </PropertyGroup>
+
+</Project>

@@ -1,7 +1,3 @@
-// NS Invoice Manager: a small Windows control panel for the invoice system.
-// It does not bundle Node or MongoDB. It uses the ones installed on this PC, writes the settings,
-// manages the license file, resets super admin passwords, and starts or stops the site.
-// Written in C# 5 so the compiler that ships with Windows (csc.exe) can build it.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -15,199 +11,8 @@ using System.Text.RegularExpressions;
 using System.Threading;
 using System.Windows.Forms;
 
-[assembly: AssemblyTitle("NS Invoice Manager")]
-[assembly: AssemblyProduct("NS Invoice Manager")]
-[assembly: AssemblyVersion("1.0.0.0")]
-
 namespace NSInvoiceManager
 {
-    // ---------------------------------------------------------------- settings and paths
-    static class Cfg
-    {
-        public static readonly string AppDir = AppDomain.CurrentDomain.BaseDirectory.TrimEnd('\\');
-        public static readonly string DataDir = Path.Combine(AppDir, "data");
-        public static readonly string ApiDir = Path.Combine(Path.Combine(AppDir, "app"), "api");
-        public static readonly string WebDir = Path.Combine(Path.Combine(AppDir, "app"), "web");
-        public static readonly string LogDir = Path.Combine(DataDir, "logs");
-        public static readonly string LicenseFile = Path.Combine(DataDir, "license.lic");
-        static readonly string IniFile = Path.Combine(DataDir, "settings.ini");
-        static readonly Dictionary<string, string> Values = new Dictionary<string, string>();
-
-        public const int ApiPort = 5000;
-
-        public static void Load()
-        {
-            Directory.CreateDirectory(DataDir);
-            Directory.CreateDirectory(LogDir);
-            Values.Clear();
-            if (File.Exists(IniFile))
-                foreach (string line in File.ReadAllLines(IniFile))
-                {
-                    int i = line.IndexOf('=');
-                    if (i > 0) Values[line.Substring(0, i).Trim()] = line.Substring(i + 1).Trim();
-                }
-            if (Get("JwtSecret", "").Length < 32)
-            {
-                byte[] b = new byte[48];
-                using (RandomNumberGenerator rng = RandomNumberGenerator.Create()) rng.GetBytes(b);
-                Set("JwtSecret", Convert.ToBase64String(b));
-            }
-        }
-
-        public static string Get(string key, string def)
-        {
-            string v;
-            return Values.TryGetValue(key, out v) && v.Length > 0 ? v : def;
-        }
-
-        public static void Set(string key, string value)
-        {
-            Values[key] = value;
-            List<string> lines = new List<string>();
-            lines.Add("; NS Invoice Manager settings. JwtSecret signs sign-in tokens: keep this file private.");
-            foreach (KeyValuePair<string, string> kv in Values) lines.Add(kv.Key + "=" + kv.Value);
-            File.WriteAllLines(IniFile, lines.ToArray());
-        }
-
-        public static int WebPort { get { int p; return int.TryParse(Get("WebPort", "4000"), out p) ? p : 4000; } }
-        public static int MongoPort { get { int p; return int.TryParse(Get("MongoPort", "27018"), out p) ? p : 27018; } }
-        public static string SiteUrl { get { return "http://localhost:" + WebPort; } }
-        // Set MongoUri in settings.ini to use a MongoDB you run yourself (it must be a replica set).
-        public static bool ExternalMongo { get { return Get("MongoUri", "").Length > 0; } }
-        public static string MongoUri
-        {
-            get { return Get("MongoUri", "mongodb://127.0.0.1:" + MongoPort + "/krg?replicaSet=rs0"); }
-        }
-    }
-
-    class ExecResult { public int Code; public string Output; }
-
-    static class Tools
-    {
-        public static string FindNode()
-        {
-            string saved = Cfg.Get("NodePath", "");
-            if (saved.Length > 0 && File.Exists(saved)) return saved;
-            foreach (string dir in (Environment.GetEnvironmentVariable("PATH") ?? "").Split(';'))
-            {
-                try
-                {
-                    string p = Path.Combine(dir.Trim().Trim('"'), "node.exe");
-                    if (File.Exists(p)) return p;
-                }
-                catch (ArgumentException) { }
-            }
-            foreach (string root in new string[] { Environment.GetEnvironmentVariable("ProgramFiles"), Environment.GetEnvironmentVariable("ProgramFiles(x86)") })
-            {
-                if (string.IsNullOrEmpty(root)) continue;
-                string p = Path.Combine(Path.Combine(root, "nodejs"), "node.exe");
-                if (File.Exists(p)) return p;
-            }
-            return null;
-        }
-
-        public static string FindMongod()
-        {
-            string saved = Cfg.Get("MongodPath", "");
-            if (saved.Length > 0 && File.Exists(saved)) return saved;
-            string root = Path.Combine(Environment.GetEnvironmentVariable("ProgramFiles") ?? "C:\\Program Files", "MongoDB\\Server");
-            if (!Directory.Exists(root)) return null;
-            List<string> found = new List<string>();
-            foreach (string d in Directory.GetDirectories(root))
-            {
-                string p = Path.Combine(Path.Combine(d, "bin"), "mongod.exe");
-                if (File.Exists(p)) found.Add(p);
-            }
-            found.Sort(StringComparer.OrdinalIgnoreCase);
-            return found.Count > 0 ? found[found.Count - 1] : null;
-        }
-
-        public static int NodeMajor(string node)
-        {
-            try
-            {
-                ExecResult r = Exec(node, "-v", Cfg.AppDir, null, null);
-                Match m = Regex.Match(r.Output, @"v(\d+)\.");
-                return m.Success ? int.Parse(m.Groups[1].Value) : 0;
-            }
-            catch (Exception) { return 0; }
-        }
-
-        public static ExecResult Exec(string file, string args, string cwd, Dictionary<string, string> env, Action<string> live)
-        {
-            ProcessStartInfo psi = new ProcessStartInfo(file, args);
-            psi.WorkingDirectory = cwd;
-            psi.UseShellExecute = false;
-            psi.CreateNoWindow = true;
-            psi.RedirectStandardOutput = true;
-            psi.RedirectStandardError = true;
-            psi.RedirectStandardInput = true;
-            psi.StandardOutputEncoding = Encoding.UTF8;
-            psi.StandardErrorEncoding = Encoding.UTF8;
-            if (env != null) foreach (KeyValuePair<string, string> kv in env) psi.EnvironmentVariables[kv.Key] = kv.Value;
-            StringBuilder sb = new StringBuilder();
-            using (Process p = new Process())
-            {
-                p.StartInfo = psi;
-                DataReceivedEventHandler h = delegate(object s, DataReceivedEventArgs e)
-                {
-                    if (e.Data == null) return;
-                    lock (sb) sb.AppendLine(e.Data);
-                    if (live != null) live(e.Data);
-                };
-                p.OutputDataReceived += h;
-                p.ErrorDataReceived += h;
-                p.Start();
-                p.StandardInput.Close(); // a script that would ask a question gets end-of-input instead of hanging
-                p.BeginOutputReadLine();
-                p.BeginErrorReadLine();
-                p.WaitForExit();
-                ExecResult r = new ExecResult();
-                r.Code = p.ExitCode;
-                lock (sb) r.Output = sb.ToString();
-                return r;
-            }
-        }
-
-        public static bool PortOpen(int port)
-        {
-            try
-            {
-                using (TcpClient c = new TcpClient())
-                {
-                    IAsyncResult ar = c.BeginConnect("127.0.0.1", port, null, null);
-                    return ar.AsyncWaitHandle.WaitOne(400) && c.Connected;
-                }
-            }
-            catch (Exception) { return false; }
-        }
-
-        public static bool WaitPort(int port, int seconds, Func<bool> stillWanted)
-        {
-            DateTime end = DateTime.UtcNow.AddSeconds(seconds);
-            while (DateTime.UtcNow < end)
-            {
-                if (PortOpen(port)) return true;
-                if (stillWanted != null && !stillWanted()) return false;
-                Thread.Sleep(500);
-            }
-            return false;
-        }
-
-        public static void KillTree(Process p)
-        {
-            try
-            {
-                if (p == null || p.HasExited) return;
-                ProcessStartInfo k = new ProcessStartInfo("taskkill", "/PID " + p.Id + " /T /F");
-                k.CreateNoWindow = true;
-                k.UseShellExecute = false;
-                Process.Start(k).WaitForExit(8000);
-            }
-            catch (Exception) { }
-        }
-    }
-
     enum LicState { Unknown, Missing, Active, Expired, Bad }
 
     // ---------------------------------------------------------------- main window
@@ -218,7 +23,10 @@ namespace NSInvoiceManager
         readonly object logLock = new object();
         StreamWriter logFile;
 
-        Label lblNode, lblMongo, lblData;                   // setup tab
+        Label lblNode, lblData;                   // setup tab
+        RadioButton rbLocal, rbUri;
+        TextBox txtMongod, txtUri, txtDbUser, txtDbPass;
+        LinkLabel lnkNode;
         TextBox txtPass, txtPass2;                          // license tab
         DateTimePicker dtExpiry;
         Label lblLic;
@@ -239,8 +47,8 @@ namespace NSInvoiceManager
         public MainForm()
         {
             Text = "NS Invoice Manager";
-            ClientSize = new Size(780, 620);
-            MinimumSize = new Size(800, 660);
+            ClientSize = new Size(780, 740);
+            MinimumSize = new Size(800, 780);
             StartPosition = FormStartPosition.CenterScreen;
             Font = new Font("Segoe UI", 9f);
 
@@ -248,7 +56,7 @@ namespace NSInvoiceManager
             logFile.AutoFlush = true;
 
             tabs.Dock = DockStyle.Top;
-            tabs.Height = 360;
+            tabs.Height = 470;
             tabs.Controls.Add(BuildRunTab());
             tabs.Controls.Add(BuildSetupTab());
             tabs.Controls.Add(BuildLicenseTab());
@@ -363,20 +171,46 @@ namespace NSInvoiceManager
         TabPage BuildSetupTab()
         {
             TabPage t = new TabPage("Setup");
-            Lbl(t, "This manager uses the Node.js and MongoDB installed on this PC. Nothing is bundled.", 20, 14, 740, 20);
-            Lbl(t, "Node.js 24+", 20, 50, 100, 20); lblNode = Lbl(t, "", 130, 50, 620, 20);
-            Lbl(t, "MongoDB", 20, 78, 100, 20); lblMongo = Lbl(t, "", 130, 78, 620, 20);
-            Lbl(t, "Data folder", 20, 106, 100, 20); lblData = Lbl(t, Cfg.DataDir, 130, 106, 620, 20);
+            Lbl(t, "Nothing is bundled: this manager uses the Node.js on this PC and the MongoDB you choose below.", 20, 12, 740, 20);
 
-            Btn(t, "Check again", 20, 145, 110, delegate { RefreshSetup(); });
-            Btn(t, "Get Node.js", 140, 145, 110, delegate { Process.Start("https://nodejs.org/en/download"); });
-            Btn(t, "Get MongoDB", 260, 145, 120, delegate { Process.Start("https://www.mongodb.com/try/download/community"); });
-            Btn(t, "Browse mongod.exe...", 390, 145, 160, delegate { BrowseMongod(); });
-            Btn(t, "First-time setup", 20, 195, 160, delegate { FirstSetup(); });
-            Lbl(t, "First-time setup starts MongoDB as a one-node replica set (needed for invoices), creates the tables and the first super admin (admin / admin).", 20, 235, 750, 20);
-            Lbl(t, "It needs no administrator rights. Install MongoDB Community Server first (the MSI is fine; the Windows service is not used).", 20, 258, 750, 20);
-            Lbl(t, "MongoDB runs on port " + Cfg.MongoPort + " with its data in the data folder, so it never clashes with another MongoDB.", 20, 281, 750, 20);
+            Lbl(t, "Node.js 24+", 20, 42, 100, 20); lblNode = Lbl(t, "", 130, 42, 620, 20);
+            lnkNode = new LinkLabel(); lnkNode.Text = "Download Node.js: https://nodejs.org/en/download"; lnkNode.Left = 130; lnkNode.Top = 64; lnkNode.Width = 420; lnkNode.Height = 20;
+            lnkNode.LinkClicked += delegate { Process.Start("https://nodejs.org/en/download"); };
+            t.Controls.Add(lnkNode);
+            Btn(t, "Check again", 560, 58, 100, delegate { RefreshSetup(); });
+            Btn(t, "Browse node.exe...", 20, 62, 100, delegate { BrowseNode(); });
+
+            GroupBox g = new GroupBox(); g.Text = "MongoDB"; g.Left = 14; g.Top = 98; g.Width = 750; g.Height = 280; t.Controls.Add(g);
+            rbLocal = new RadioButton(); rbLocal.Text = "Run MongoDB from this PC (mongod.exe)"; rbLocal.Left = 14; rbLocal.Top = 24; rbLocal.Width = 400; g.Controls.Add(rbLocal);
+            Lbl(g, "mongod.exe or the folder you extracted the ZIP to", 34, 50, 400, 20);
+            txtMongod = new TextBox(); txtMongod.Left = 34; txtMongod.Top = 72; txtMongod.Width = 560; g.Controls.Add(txtMongod);
+            Btn(g, "Browse...", 604, 68, 100, delegate { BrowseMongod(); });
+            LinkLabel lm = new LinkLabel(); lm.Text = "Download MongoDB Community Server (ZIP or MSI): https://www.mongodb.com/try/download/community"; lm.Left = 34; lm.Top = 104; lm.Width = 680; lm.Height = 20;
+            lm.LinkClicked += delegate { Process.Start("https://www.mongodb.com/try/download/community"); };
+            g.Controls.Add(lm);
+
+            rbUri = new RadioButton(); rbUri.Text = "Use a connection string (a MongoDB server on your network, or Atlas)"; rbUri.Left = 14; rbUri.Top = 138; rbUri.Width = 560; g.Controls.Add(rbUri);
+            Lbl(g, "Connection string", 34, 164, 150, 20);
+            txtUri = new TextBox(); txtUri.Left = 34; txtUri.Top = 186; txtUri.Width = 670; g.Controls.Add(txtUri);
+            Lbl(g, "User name (optional)", 34, 218, 130, 20);
+            txtDbUser = new TextBox(); txtDbUser.Left = 170; txtDbUser.Top = 215; txtDbUser.Width = 150; g.Controls.Add(txtDbUser);
+            Lbl(g, "Password", 335, 218, 70, 20);
+            txtDbPass = new TextBox(); txtDbPass.Left = 410; txtDbPass.Top = 215; txtDbPass.Width = 150; txtDbPass.UseSystemPasswordChar = true; g.Controls.Add(txtDbPass);
+            Btn(g, "Test connection", 574, 210, 130, delegate { TestConnectionClick(); });
+            Lbl(g, "Atlas: Connect > Drivers, copy the mongodb+srv:// string. Leave user and password empty if they are already inside it.", 34, 248, 700, 20);
+
+            Btn(t, "Save", 20, 392, 100, delegate { SaveMongoClick(); });
+            Btn(t, "First-time setup", 130, 392, 160, delegate { FirstSetup(); });
+            lblData = Lbl(t, "Data folder: " + Cfg.DataDir, 20, 432, 740, 20);
+            LoadMongoFields();
             return t;
+        }
+
+        void LoadMongoFields()
+        {
+            txtMongod.Text = Cfg.Get("MongodPath", "");
+            txtUri.Text = Cfg.Get("MongoUri", "");
+            if (Cfg.Get("MongoMode", "local") == "uri") rbUri.Checked = true; else rbLocal.Checked = true;
         }
 
         TabPage BuildLicenseTab()
@@ -430,25 +264,27 @@ namespace NSInvoiceManager
                 tabs.SelectedIndex = 2;
                 Log("No license file yet: create one on the License tab.");
             }
-            else if (Tools.FindMongod() == null && !Cfg.ExternalMongo) tabs.SelectedIndex = 1;
+            else if (Tools.FindNode() == null || (Tools.FindMongod() == null && !Cfg.ExternalMongo)) tabs.SelectedIndex = 1;
             RefreshStatus();
         }
 
         void RefreshSetup()
         {
             string node = Tools.FindNode();
-            if (node == null) lblNode.Text = "NOT FOUND - install Node.js 24 or newer, then press Check again";
-            else lblNode.Text = (Tools.NodeMajor(node) >= 24 ? "OK  " : "TOO OLD (need 24+)  ") + node;
-            string mongod = Tools.FindMongod();
-            lblMongo.Text = mongod == null
-                ? (Cfg.ExternalMongo ? "Using the MongoDB at " + Cfg.MongoUri : "NOT FOUND - install MongoDB Community Server, or use Browse")
-                : "OK  " + mongod;
+            if (node == null) { lblNode.Text = "NOT FOUND - install Node.js 24 or newer from the link below, then press Check again"; lnkNode.Visible = true; }
+            else
+            {
+                string v = Tools.NodeVersion(node);
+                bool ok = Tools.NodeMajor(node) >= 24;
+                lblNode.Text = (ok ? "OK  " : "TOO OLD, need 24 or newer  ") + v + "   (" + node + ")";
+                lnkNode.Visible = !ok;
+            }
         }
 
         void RefreshStatus()
         {
             if (stMongo == null) return;
-            stMongo.Text = Cfg.ExternalMongo ? "external (settings.ini)" : (Alive(mongoProc) ? "running on port " + Cfg.MongoPort : "stopped");
+            stMongo.Text = Cfg.ExternalMongo ? "connection string: " + Cfg.Mask(Cfg.MongoUri) : (Alive(mongoProc) ? "running on port " + Cfg.MongoPort : "stopped");
             stApi.Text = Alive(apiProc) ? "running on port " + Cfg.ApiPort : "stopped";
             stWeb.Text = Alive(webProc) ? "running on port " + Cfg.WebPort : "stopped";
             stLic.Text = LicenseText();
@@ -485,9 +321,95 @@ namespace NSInvoiceManager
         {
             using (OpenFileDialog d = new OpenFileDialog())
             {
+                d.Title = "Pick mongod.exe (or cancel and choose the extracted folder)";
                 d.Filter = "mongod.exe|mongod.exe";
-                if (d.ShowDialog(this) == DialogResult.OK) { Cfg.Set("MongodPath", d.FileName); RefreshSetup(); }
+                if (d.ShowDialog(this) == DialogResult.OK) { txtMongod.Text = d.FileName; rbLocal.Checked = true; return; }
             }
+            using (FolderBrowserDialog f = new FolderBrowserDialog())
+            {
+                f.Description = "Folder that contains (or whose subfolders contain) mongod.exe, for example the extracted ZIP";
+                if (f.ShowDialog(this) == DialogResult.OK) { txtMongod.Text = f.SelectedPath; rbLocal.Checked = true; }
+            }
+        }
+
+        void BrowseNode()
+        {
+            using (OpenFileDialog d = new OpenFileDialog())
+            {
+                d.Filter = "node.exe|node.exe";
+                if (d.ShowDialog(this) == DialogResult.OK) { Cfg.Set("NodePath", d.FileName); RefreshSetup(); }
+            }
+        }
+
+        // Builds the final connection string from the text box and the optional user name and password.
+        string BuildUri(out string problem)
+        {
+            problem = null;
+            string uri = txtUri.Text.Trim();
+            Match m = Regex.Match(uri, @"^(mongodb(?:\+srv)?://)([^/?]*)(?:/([^?]*))?(\?.*)?$");
+            if (!m.Success) { problem = "The connection string must start with mongodb:// or mongodb+srv://"; return null; }
+            string host = m.Groups[2].Value;
+            string user = txtDbUser.Text.Trim();
+            if (user.Length > 0)
+            {
+                if (host.IndexOf('@') >= 0) { problem = "The connection string already contains a user name; clear the User name box."; return null; }
+                host = Uri.EscapeDataString(user) + ":" + Uri.EscapeDataString(txtDbPass.Text) + "@" + host;
+            }
+            if (host.Length == 0 || host.EndsWith("@")) { problem = "The connection string has no server address."; return null; }
+            string db = m.Groups[3].Value.Length > 0 ? m.Groups[3].Value : "krg";
+            return m.Groups[1].Value + host + "/" + db + m.Groups[4].Value;
+        }
+
+        bool SaveMongo()
+        {
+            if (rbUri.Checked)
+            {
+                string problem;
+                string uri = BuildUri(out problem);
+                if (uri == null) { MessageBox.Show(problem, Text); return false; }
+                Cfg.Set("MongoUri", uri);
+                Cfg.Set("MongoMode", "uri");
+                txtUri.Text = Cfg.Mask(uri); txtDbUser.Text = ""; txtDbPass.Text = "";
+            }
+            else
+            {
+                string p = txtMongod.Text.Trim();
+                if (p.Length > 0)
+                {
+                    string found = Tools.MongodIn(p);
+                    if (found == null) { MessageBox.Show("mongod.exe was not found in:\n" + p, Text); return false; }
+                    Cfg.Set("MongodPath", found);
+                    txtMongod.Text = found;
+                }
+                Cfg.Set("MongoMode", "local");
+            }
+            RefreshSetup();
+            RefreshStatus();
+            return true;
+        }
+
+        void SaveMongoClick()
+        {
+            if (SaveMongo()) Log("MongoDB settings saved (" + (Cfg.ExternalMongo ? "connection string " + Cfg.Mask(Cfg.MongoUri) : "local mongod.exe") + ").");
+        }
+
+        void TestConnectionClick()
+        {
+            // The box may already hold a saved (masked) string: test the saved one in that case.
+            string uri;
+            if (txtUri.Text.Contains(":***@") && Cfg.Get("MongoUri", "").Length > 0) uri = Cfg.Get("MongoUri", "");
+            else { string problem; uri = BuildUri(out problem); if (uri == null) { MessageBox.Show(problem, Text); return; } }
+            Bg("Test connection", delegate
+            {
+                RequireApp();
+                Log("Testing " + Cfg.Mask(uri) + " ...");
+                Dictionary<string, string> extra = new Dictionary<string, string>();
+                extra["MONGODB_URI"] = uri;
+                ExecResult r = Node("check-mongo.cjs", Cfg.ApiDir, extra);
+                string msg = r.Output.Trim();
+                Log(msg);
+                UI(delegate { MessageBox.Show(msg, Text, MessageBoxButtons.OK, r.Code == 0 ? MessageBoxIcon.Information : MessageBoxIcon.Warning); });
+            });
         }
 
         // ------------------------------------------------------------ environment for the node programs
@@ -533,7 +455,7 @@ namespace NSInvoiceManager
             if (Cfg.ExternalMongo) return;
             if (Alive(mongoProc) && Tools.PortOpen(Cfg.MongoPort)) return;
             string mongod = Tools.FindMongod();
-            if (mongod == null) throw Fail("MongoDB was not found. Install MongoDB Community Server (Setup tab) and press Check again.");
+            if (mongod == null) throw Fail("mongod.exe was not found. On the Setup tab choose mongod.exe (or the extracted ZIP folder), or switch to a connection string, then press Save.");
             if (!Alive(mongoProc) && Tools.PortOpen(Cfg.MongoPort))
                 throw Fail("Port " + Cfg.MongoPort + " is already used by another program (maybe a MongoDB that is still running). Close it first.");
             string dbpath = Path.Combine(Cfg.DataDir, "mongo");
@@ -770,24 +692,6 @@ namespace NSInvoiceManager
                 StopAll();
             }
             poll.Stop();
-        }
-    }
-
-    static class Program
-    {
-        [STAThread]
-        static void Main()
-        {
-            bool created;
-            using (Mutex m = new Mutex(true, "NSInvoiceManager.SingleInstance", out created))
-            {
-                if (!created) { MessageBox.Show("NS Invoice Manager is already open.", "NS Invoice Manager"); return; }
-                Application.EnableVisualStyles();
-                Application.SetCompatibleTextRenderingDefault(false);
-                try { Cfg.Load(); }
-                catch (Exception ex) { MessageBox.Show("Cannot write to " + Cfg.DataDir + ":\n" + ex.Message + "\n\nMove the folder somewhere you can write to.", "NS Invoice Manager"); return; }
-                Application.Run(new MainForm());
-            }
         }
     }
 }

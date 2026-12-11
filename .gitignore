@@ -13,3 +13,5 @@ license.lic
 *.lic
 release/
 manager/*.exe
+manager/bin/
+manager/obj/

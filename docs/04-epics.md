@@ -472,11 +472,11 @@ Customers, products and invoices each get the tabs **Overview** (module dashboar
 
 A Windows control panel that replaces `start-local.bat` for people who run the site on a PC. Node.js and MongoDB stay normal Windows installs; the site runs on that Node. Decisions: native WinForms exe (C# 5, built with the compiler that ships with Windows), no Electron, nothing bundled; MongoDB is started by the manager as a one-node replica set on 27018; the license passphrase is kept in memory only; password resets need the license opened first. Also in this change: the default logo of the login page, header and loading screen is `web/public/nammasocials.png` until the client uploads a logo in Settings.
 
-- AC1: Setup tab finds Node 24+ and `mongod.exe`, and first-time setup creates the tables and `admin` / `admin`.
+- AC1: Setup tab shows the Node.js version (with the download link when missing or older than 24); MongoDB is either a `mongod.exe` or extracted-ZIP folder the manager runs, or a connection string (local server or Atlas, optional user name and password, with a connection test); first-time setup creates the tables and `admin` / `admin`. The manager downloads and installs nothing.
 - AC2: License tab creates (passphrase twice), checks and renews the license and shows its status.
 - AC3: Admin tab resets all super admins, or one user, to `admin`, only after the license opened.
 - AC4: Run tab starts and stops MongoDB, API and web app, and shows the site link with Open and Copy.
-- AC5: `scripts/build-release.ps1` produces a folder that needs only Node and MongoDB on the target PC.
+- AC5: `manager/` is a .NET project (`dotnet publish` gives the exe); `scripts/build-release.ps1` produces `NSInvoiceManager-Setup` (`Install.bat`, the exe and `app.zip` with the built API and web app); `Install.bat` unpacks into a folder on any drive and the target PC needs only Node and MongoDB.
 
 Details and limits: doc 07 §2a.
 
