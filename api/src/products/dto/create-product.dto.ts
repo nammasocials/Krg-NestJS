@@ -1,6 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
 import { Transform } from "class-transformer";
-import { IsIn, IsInt, IsNumber, IsOptional, IsString, Length, Matches, Max, Min } from "class-validator";
+import { IsIn, IsInt, IsNumber, IsOptional, IsString, Length, Matches, Max, MaxLength, Min } from "class-validator";
 import { MAX_MOVEMENT_QTY } from "../../stock/movement-rules";
 import { GST_RATES, type GstRate } from "../gst-rates";
 import { HSN_PATTERN } from "../hsn";
@@ -11,6 +11,8 @@ const trim = ({ value }: { value: unknown }) => (typeof value === "string" ? val
 /** Letters, digits and common punctuation; starts with a letter or digit. */
 // \p{M} (combining marks) is needed for names in scripts such as Devanagari, Tamil or Kannada.
 export const PRODUCT_NAME_PATTERN = /^[\p{L}\p{N}][\p{L}\p{M}\p{N} .,&'()/+%-]*$/u;
+
+export const MAX_DESCRIPTION = 5000;
 
 /** ₹999,999,999.99 in paise: the most the web form can send (9 whole-rupee digits). */
 export const MAX_UNIT_PRICE_PAISE = 99_999_999_999;
@@ -48,6 +50,13 @@ export class CreateProductDto {
   @IsNumber({}, { message: `gstRate must be one of: ${GST_RATES.join(", ")}` })
   @IsIn(GST_RATES, { message: `gstRate must be one of: ${GST_RATES.join(", ")}` })
   gstRate!: GstRate;
+
+  @ApiPropertyOptional({ example: "- 50 kg\n- Woven polypropylene", maxLength: MAX_DESCRIPTION, description: "Markdown; a line starting with `- ` is a bullet. Empty text clears it." })
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(MAX_DESCRIPTION, { message: `description must be at most ${MAX_DESCRIPTION} characters` })
+  description?: string;
 
   @ApiPropertyOptional({ example: 25, minimum: 0, maximum: MAX_MOVEMENT_QTY, description: "Pieces on hand when the product is created (default 0)." })
   @IsOptional()

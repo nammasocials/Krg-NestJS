@@ -11,6 +11,7 @@ import { useToast } from "@/components/ui/shared/toast";
 import { ApiError, NetworkError } from "@/lib/api/client";
 import { createProductsApi } from "@/lib/api/products";
 import { useAuth } from "@/lib/auth/use-auth";
+import { getPack, packPlural } from "@/lib/pack-config";
 import { Field } from "@/features/customers/customer-form";
 import { useUnsavedGuard } from "@/features/customers/use-unsaved-guard";
 import { formatStock } from "./format";
@@ -50,6 +51,7 @@ export function StockEntryForm({ product }: { product: Product }) {
   const api = useMemo(() => createProductsApi(client), [client]);
   const [submitting, setSubmitting] = useState(false);
   const packs = canCountInPacks(product.unit);
+  const pack = getPack();
 
   const {
     register,
@@ -133,11 +135,11 @@ export function StockEntryForm({ product }: { product: Product }) {
           )}
         </Field>
 
-        <Field id="unit" label="Counted in" error={errors.unit?.message} hint={packs ? "A pack is 10 pieces." : "This product is counted in pieces."}>
+        <Field id="unit" label="Counted in" error={errors.unit?.message} hint={packs ? `A ${pack.name.toLowerCase()} is ${pack.size} pieces.` : "This product is counted in pieces."}>
           {(p) => (
             <select {...p} className={selectClass} disabled={submitting || !packs} {...register("unit")}>
               <option value="PIECE">Pieces</option>
-              {packs && <option value="PACK">Packs (10 pieces each)</option>}
+              {packs && <option value="PACK">{packPlural(pack.name)} ({pack.size} pieces each)</option>}
             </select>
           )}
         </Field>

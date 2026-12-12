@@ -33,7 +33,16 @@ describe("business schema", () => {
       gstin: "29AAPFU0939F1ZR",
       address: "12 Market Road",
       invoicePrefix: "KRG",
+      setName: "Pack",
+      setSize: 10,
     });
+  });
+  it("checks the set name and items per set", () => {
+    expect(ok({ setName: "Box", setSize: "12" })).toBe(true);
+    expect(ok({ setName: "" })).toBe(false);
+    expect(ok({ setName: "x".repeat(21) })).toBe(false);
+    expect(ok({ setName: "Box!" })).toBe(false);
+    for (const v of ["", "1", "1001", "2.5", "abc"]) expect(ok({ setSize: v })).toBe(false);
   });
   it("isUnchanged compares with what is saved", () => {
     const saved = { name: "Krg Traders", gstin: "29AAPFU0939F1ZR", stateCode: "29", address: "12 Market Road", invoicePrefix: "KRG", invoiceNumberTemplate: "{PREFIX}/{FY}/{SEQ:5}" };

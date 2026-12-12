@@ -1,13 +1,16 @@
 import { APP_NAME, LOGO_SRC } from "@/config/constants";
+import { DEFAULT_PACK } from "./pack-config";
 
 /** What `GET /branding` (public) returns. */
 export interface Branding {
   tenantName: string | null;
   hasLogo: boolean;
   logoVersion: string | null;
+  setName?: string;
+  setSize?: number;
 }
 
-export const NO_BRANDING: Branding = { tenantName: null, hasLogo: false, logoVersion: null };
+export const NO_BRANDING: Branding = { tenantName: null, hasLogo: false, logoVersion: null, setName: DEFAULT_PACK.name, setSize: DEFAULT_PACK.size };
 
 /** "{app name} - {tenant name}" once the business is set up, otherwise just the app name. */
 export const titleOf = (b: Branding, appName: string = APP_NAME) => (b.tenantName ? `${appName} - ${b.tenantName}` : appName);
@@ -22,7 +25,7 @@ export async function fetchBranding(baseUrl: string, init?: RequestInit): Promis
     if (!res.ok) return NO_BRANDING;
     const body = (await res.json()) as { data?: Partial<Branding> };
     const d = body.data ?? {};
-    return { tenantName: d.tenantName ?? null, hasLogo: !!d.hasLogo, logoVersion: d.logoVersion ?? null };
+    return { tenantName: d.tenantName ?? null, hasLogo: !!d.hasLogo, logoVersion: d.logoVersion ?? null, setName: d.setName || DEFAULT_PACK.name, setSize: d.setSize ?? DEFAULT_PACK.size };
   } catch {
     return NO_BRANDING;
   }

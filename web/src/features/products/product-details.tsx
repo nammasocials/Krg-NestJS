@@ -14,7 +14,8 @@ import { can } from "@/lib/auth/can";
 import { useAuth } from "@/lib/auth/use-auth";
 import { formatDate, formatGstRate, formatRupees, formatStock, unitName } from "./format";
 import { gstPreview } from "./gst-preview";
-import { ProductImage } from "./product-image";
+import { MarkdownText } from "./markdown-text";
+import { ProductGallery } from "./product-gallery";
 import type { Product } from "./product.types";
 import { StatusBadge } from "./status-badge";
 import { StockHistory } from "./stock-history";
@@ -81,7 +82,7 @@ function Details({ product }: { product: Product }) {
 
       <div className="mt-3 rounded-lg bg-white p-4 shadow-sm sm:p-6">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
-          <ProductImage id={product.id} hasImage={!!product.image} name={product.name} />
+          <ProductGallery id={product.id} name={product.name} />
           <div className="min-w-0 flex-1">
             <h1 className="text-2xl font-bold break-words text-gray-800">{product.name}</h1>
             <div className="mt-2 flex flex-wrap items-center gap-2 text-sm text-gray-600">
@@ -104,6 +105,13 @@ function Details({ product }: { product: Product }) {
             </div>
           </div>
         </div>
+
+        {product.description && (
+          <div className="mt-6 border-t border-gray-100 pt-5">
+            <h2 className="text-xs font-medium tracking-wide text-gray-500 uppercase">Description</h2>
+            <MarkdownText text={product.description} className="mt-2" />
+          </div>
+        )}
 
         <dl className="mt-6 grid gap-5 border-t border-gray-100 pt-5 sm:grid-cols-2">
           <Item label="Unit">{unitName(product.unit)}</Item>

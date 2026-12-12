@@ -6,6 +6,7 @@ import { FilesModule } from "../files/files.module";
 import { Product, ProductSchema } from "../products/product.schema";
 import { SettingsModule } from "../settings/settings.module";
 import { StockModule } from "../stock/stock.module";
+import { InvoicePdfService } from "./invoice-pdf.service";
 import { EwayBillService } from "./eway-bill.service";
 import { Invoice, InvoiceCounter, InvoiceCounterSchema, InvoiceSchema } from "./invoice.schema";
 import { InvoicesController } from "./invoices.controller";
@@ -25,7 +26,7 @@ import { InvoicesService } from "./invoices.service";
     ]),
   ],
   controllers: [InvoicesController],
-  providers: [InvoicesService, EwayBillService],
+  providers: [InvoicesService, EwayBillService, InvoicePdfService],
   exports: [MongooseModule, InvoicesService],
 })
 export class InvoicesModule {}

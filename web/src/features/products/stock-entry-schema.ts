@@ -1,11 +1,11 @@
 import { z } from "zod";
 import { ApiError } from "@/lib/api/client";
+import { getPack, packPlural } from "@/lib/pack-config";
 import type { UnitCode } from "./product.types";
 
 /** Same limits as the API (movement-rules.ts and the stock DTOs). */
 export const MAX_STOCK_CHANGE = 1_000_000;
 export const MAX_STOCK_BALANCE = 100_000_000;
-export const PIECES_PER_PACK = 10;
 export const MAX_NOTE = 200;
 export const MIN_REASON = 3;
 
@@ -33,9 +33,9 @@ export const isValidReason = (note: string): boolean => {
   return n >= MIN_REASON && n <= MAX_NOTE;
 };
 
-export const piecesPerUnit = (unit: CountUnit): number => (unit === "PACK" ? PIECES_PER_PACK : 1);
+export const piecesPerUnit = (unit: CountUnit): number => (unit === "PACK" ? getPack().size : 1);
 
-/** The typed quantity as whole pieces (a pack is exactly 10), or null when it is not a whole number. */
+/** The typed quantity as whole pieces (a set is exactly the configured number of), or null when it is not a whole number. */
 export function toPieces(text: string, unit: CountUnit): number | null {
   const t = text.trim();
   if (!/^\d{1,9}$/.test(t)) return null;
@@ -45,7 +45,7 @@ export function toPieces(text: string, unit: CountUnit): number | null {
 export function quantityProblem(text: string, unit: CountUnit): string | null {
   if (text.trim() === "") return "Enter the quantity.";
   const pieces = toPieces(text, unit);
-  if (pieces === null) return `Enter a whole number of ${unit === "PACK" ? "packs" : "pieces"}.`;
+  if (pieces === null) return `Enter a whole number of ${unit === "PACK" ? packPlural(getPack().name).toLowerCase() : "pieces"}.`;
   if (pieces < 1) return "Quantity must be at least 1.";
   if (pieces > MAX_STOCK_CHANGE) return `At most ${MAX_STOCK_CHANGE.toLocaleString("en-IN")} pieces at a time.`;
   return null;

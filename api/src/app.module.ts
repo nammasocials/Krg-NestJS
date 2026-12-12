@@ -19,6 +19,7 @@ import { DashboardModule } from "./dashboard/dashboard.module";
 import { UsersModule } from "./users/users.module";
 import { UserAdminModule } from "./user-admin/user-admin.module";
 import { LicenseModule } from "./license/license.module";
+import { ReportsModule } from "./reports/reports.module";
 
 @Module({
   imports: [
@@ -34,6 +35,7 @@ import { LicenseModule } from "./license/license.module";
     SettingsModule,
     InvoicesModule,
     DashboardModule,
+    ReportsModule,
     AuthModule,
     SeedModule,
     LoggerModule.forRootAsync({

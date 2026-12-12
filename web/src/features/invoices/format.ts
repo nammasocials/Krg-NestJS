@@ -1,3 +1,4 @@
+import { getPack } from "@/lib/pack-config";
 import type { InvoiceStatus, SupplyType } from "./invoice.types";
 
 const DATE = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
@@ -22,4 +23,4 @@ export function financialYearStart(date: string): string {
   return `${Number(date.slice(5, 7)) >= 4 ? year : year - 1}-04-01`;
 }
 
-export const PIECES_PER_UNIT = { PIECE: 1, PACK: 10 } as const;
+export const piecesPerUnit = (unit: "PIECE" | "PACK"): number => (unit === "PACK" ? getPack().size : 1);

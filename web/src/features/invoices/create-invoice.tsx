@@ -20,7 +20,7 @@ import { STATE_NAMES } from "../customers/state-names";
 import { formatRupees, unitName } from "../products/format";
 import type { ProductListItem } from "../products/product.types";
 import type { BusinessProfile } from "../settings/business.types";
-import { financialYearStart, PIECES_PER_UNIT, supplyLabel, todayIst } from "./format";
+import { financialYearStart, piecesPerUnit, supplyLabel, todayIst } from "./format";
 import type { SupplyType } from "./invoice.types";
 import { calculateTax, TaxOverflowError } from "./tax-calculator";
 
@@ -43,7 +43,7 @@ interface Line {
 }
 
 const parseQty = (text: string): number | null => (/^[0-9]{1,6}$/.test(text.trim()) ? Number(text.trim()) : null);
-const available = (p: ProductListItem) => Math.floor(p.stock.qtyOnHand / PIECES_PER_UNIT[p.unit]);
+const available = (p: ProductListItem) => Math.floor(p.stock.qtyOnHand / piecesPerUnit(p.unit));
 
 /** A box that searches as you type and offers the matches; `onPick` gets the chosen row. */
 function Picker<T extends { id: string }>({

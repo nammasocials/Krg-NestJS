@@ -257,7 +257,7 @@ namespace NSInvoiceManager
             Log("NS Invoice Manager " + Assembly.GetExecutingAssembly().GetName().Version.ToString(2) + " - folder " + Cfg.AppDir);
             RefreshSetup();
             if (!Directory.Exists(Cfg.ApiDir) || !Directory.Exists(Cfg.WebDir))
-                Log("WARNING: the app folder is missing (" + Path.Combine(Cfg.AppDir, "app") + "). Use the release folder made by scripts\\build-release.ps1.");
+                Log("WARNING: the app folder is missing (" + Path.Combine(Cfg.AppDir, "app") + "). Install it with NSInvoice-Setup.exe, or run scripts\\prepare-app.ps1 and build the project again.");
             if (!File.Exists(Cfg.LicenseFile))
             {
                 lic = LicState.Missing;
@@ -443,7 +443,7 @@ namespace NSInvoiceManager
         void RequireApp()
         {
             if (!Directory.Exists(Cfg.ApiDir) || !Directory.Exists(Cfg.WebDir))
-                throw Fail("The app folder is missing next to this program. Use the release folder made by scripts\\build-release.ps1.");
+                throw Fail("The app folder is missing next to this program. Install it with NSInvoice-Setup.exe, or run scripts\\prepare-app.ps1 and build the project again.");
             string node = Tools.FindNode();
             if (node == null) throw Fail("Node.js was not found. Install Node.js 24 or newer.");
             if (Tools.NodeMajor(node) < 24) throw Fail("Node.js is too old. Install version 24 or newer.");

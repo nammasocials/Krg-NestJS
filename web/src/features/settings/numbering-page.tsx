@@ -59,6 +59,8 @@ function NumberingForm({ profile, onSaved }: { profile: BusinessProfile; onSaved
         gstin: profile.gstin,
         address: profile.address,
         invoicePrefix: profile.invoicePrefix,
+        setName: profile.setName,
+        setSize: profile.setSize,
         invoiceNumberTemplate: normalizeTemplate(template),
         ...(profile.invoiceFooter ? { invoiceFooter: profile.invoiceFooter } : {}),
       });

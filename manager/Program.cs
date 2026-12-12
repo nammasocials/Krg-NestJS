@@ -16,7 +16,7 @@ namespace NSInvoiceManager
     static class Program
     {
         [STAThread]
-        static void Main()
+        static void Main(string[] args)
         {
             bool created;
             using (Mutex m = new Mutex(true, "NSInvoiceManager.SingleInstance", out created))
@@ -26,6 +26,7 @@ namespace NSInvoiceManager
                 Application.SetCompatibleTextRenderingDefault(false);
                 try { Cfg.Load(); }
                 catch (Exception ex) { MessageBox.Show("Cannot write to " + Cfg.DataDir + ":\n" + ex.Message + "\n\nMove the folder somewhere you can write to.", "NS Invoice Manager"); return; }
+                if (args.Length > 0 && args[0].ToLowerInvariant() == "/uninstall") { Uninstaller.Run(args); return; }
                 Application.Run(new MainForm());
             }
         }

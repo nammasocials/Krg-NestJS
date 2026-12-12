@@ -1,9 +1,10 @@
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
 import { Transform } from "class-transformer";
-import { IsOptional, IsString, Length, Matches, MaxLength, Validate, ValidationArguments, ValidatorConstraint, ValidatorConstraintInterface } from "class-validator";
+import { IsInt, IsOptional, IsString, Length, Max, Min, Matches, MaxLength, Validate, ValidationArguments, ValidatorConstraint, ValidatorConstraintInterface } from "class-validator";
 import { NAME_PATTERN } from "../../customers/dto/create-customer.dto";
 import { normalizeGstin } from "../../customers/gstin";
 import { IsGstin } from "../../customers/validators";
+import { SET_SIZE_MAX, SET_SIZE_MIN } from "../../products/units";
 import { normalizeTemplate, validateNumberTemplate } from "../../invoices/number-template";
 
 @ValidatorConstraint({ name: "numberTemplate" })
@@ -52,6 +53,21 @@ export class SaveBusinessProfileDto {
   @IsString()
   @Validate(NumberTemplateRule)
   invoiceNumberTemplate?: string;
+
+  @ApiPropertyOptional({ example: "Pack", description: "What a set of items is called; left out keeps the current one" })
+  @Transform(trim)
+  @IsOptional()
+  @IsString()
+  @Length(1, 20)
+  @Matches(/^[A-Za-z0-9][A-Za-z0-9 ]*$/, { message: "setName may contain letters, digits and spaces only" })
+  setName?: string;
+
+  @ApiPropertyOptional({ example: 10, description: "Pieces in one set (2 to 1000); left out keeps the current one" })
+  @IsOptional()
+  @IsInt({ message: "setSize must be a whole number" })
+  @Min(SET_SIZE_MIN, { message: `setSize must be at least ${SET_SIZE_MIN}` })
+  @Max(SET_SIZE_MAX, { message: `setSize must be at most ${SET_SIZE_MAX}` })
+  setSize?: number;
 
   @ApiPropertyOptional({ example: "Thank you for your business." })
   @Transform(trim)

@@ -13,7 +13,20 @@ type Loaded = { id: string; blob: Blob | null };
  * The product's image. The endpoint needs the access token, so the image is fetched with the API
  * client; while loading a spinner shows, and a missing or broken image shows a neutral placeholder.
  */
-export function ProductImage({ id, hasImage, name, className = "size-40" }: { id: string; hasImage: boolean; name: string; className?: string }) {
+export function ProductImage({
+  id,
+  imageId,
+  hasImage,
+  name,
+  className = "size-40",
+}: {
+  id: string;
+  /** A specific image of the product; without it the cover (first) image is shown. */
+  imageId?: string;
+  hasImage: boolean;
+  name: string;
+  className?: string;
+}) {
   const { client } = useAuth();
   const api = useMemo(() => createProductsApi(client), [client]);
   const [loaded, setLoaded] = useState<Loaded | null>(null);
@@ -22,16 +35,16 @@ export function ProductImage({ id, hasImage, name, className = "size-40" }: { id
   useEffect(() => {
     if (!hasImage) return;
     let current = true;
-    api
-      .getImageBlob(id)
-      .then((blob) => current && setLoaded({ id, blob }))
-      .catch(() => current && setLoaded({ id, blob: null }));
+    const key = imageId ?? id;
+    (imageId ? api.getImageBlob(id, imageId) : api.getCoverBlob(id))
+      .then((blob) => current && setLoaded({ id: key, blob }))
+      .catch(() => current && setLoaded({ id: key, blob: null }));
     return () => {
       current = false;
     };
-  }, [api, id, hasImage]);
+  }, [api, id, imageId, hasImage]);
 
-  const answered = loaded?.id === id ? loaded : null;
+  const answered = loaded?.id === (imageId ?? id) ? loaded : null;
   const url = useObjectUrl(answered?.blob ?? null);
   const loading = hasImage && !answered;
   const showImage = !!url && broken !== url;

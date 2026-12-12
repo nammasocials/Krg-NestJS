@@ -1,5 +1,7 @@
 # 08 · Export options (research only)
 
+> **Status 2026-12-12:** the single-invoice PDF is built with `pdfmake` 0.3.16 (T087). Six reports with print, PDF (`pdfmake`) and Excel (`exceljs` 4.4.0) are built (T088); CSV was not built. Export auditing (recording who exported what) is still open.
+
 Status: **research, nothing built.** The PDF layout is still undecided (doc 04, decision 10), so no library is added yet.
 Versions below come from public pages read on 2026-12-11; check the npm page and the project's releases before pinning one.
 

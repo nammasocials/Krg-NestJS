@@ -11,13 +11,13 @@ import { useToast } from "@/components/ui/shared/toast";
 import { ApiError, NetworkError } from "@/lib/api/client";
 import { createProductsApi } from "@/lib/api/products";
 import { useAuth } from "@/lib/auth/use-auth";
+import { getPack } from "@/lib/pack-config";
 import { cn } from "@/lib/utils";
 import { Field } from "@/features/customers/customer-form";
-import type { LogoChange } from "@/features/customers/logo-file";
-import { LogoPicker } from "@/features/customers/logo-picker";
 import { useUnsavedGuard } from "@/features/customers/use-unsaved-guard";
 import { formatRupees, unitName } from "./format";
 import { gstPreview } from "./gst-preview";
+import { MarkdownText } from "./markdown-text";
 import { mapApiError } from "./map-api-errors";
 import { rupeesToPaise } from "./money";
 import {
@@ -29,9 +29,10 @@ import {
   type ProductField,
   type ProductFormValues,
 } from "./product-schema";
+import { type PickerItem, ProductImagesPicker, savedItem } from "./product-images-picker";
 import { GST_RATES, UNIT_CODES, type Product } from "./product.types";
 
-const FIELD_ORDER: ProductField[] = ["name", "unit", "unitPrice", "hsnCode", "gstRate", "openingStock"];
+const FIELD_ORDER: ProductField[] = ["name", "unit", "unitPrice", "hsnCode", "gstRate", "description", "openingStock"];
 
 const messageOf = (err: unknown) =>
   err instanceof NetworkError
@@ -56,27 +57,30 @@ export function ProductForm(props: Props) {
   const [saved, setSaved] = useState<Product | null>(props.mode === "edit" ? props.product : null);
   const [submitting, setSubmitting] = useState(false);
 
-  // The image: what is saved (fetched as an image, since the endpoint needs the access token) and what the person chose.
-  const [change, setChange] = useState<LogoChange>({ action: "keep" });
-  const [savedImage, setSavedImage] = useState<Blob | null>(null);
-  const [imageLoading, setImageLoading] = useState(props.mode === "edit" && !!props.product.image);
+  // The images: what the person sees, in order. Saved ones are fetched as images (the endpoint needs the access token).
   const productId = props.mode === "edit" ? props.product.id : null;
-  const hadImage = props.mode === "edit" && !!props.product.image;
+  const [items, setItems] = useState<PickerItem[]>([]);
+  const [savedIds, setSavedIds] = useState<string[]>([]);
+  const [imagesLoading, setImagesLoading] = useState(props.mode === "edit");
 
   useEffect(() => {
-    if (!productId || !hadImage) return;
+    if (!productId) return;
     let current = true;
     api
-      .getImageBlob(productId)
-      .then((blob) => current && setSavedImage(blob))
-      .catch(() => current && toast.error("The saved image could not be loaded."))
-      .finally(() => current && setImageLoading(false));
+      .listImages(productId)
+      .then((list) => {
+        if (!current) return;
+        setSavedIds(list.map((i) => i.id));
+        setItems(list.map((i) => savedItem(i.id)));
+      })
+      .catch(() => current && toast.error("The saved images could not be loaded."))
+      .finally(() => current && setImagesLoading(false));
     return () => {
       current = false;
     };
-    // `toast` changes identity on every render; the image is fetched once per product.
+    // `toast` changes identity on every render; the images are fetched once per product.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [api, productId, hadImage]);
+  }, [api, productId]);
 
   const {
     register,
@@ -92,9 +96,11 @@ export function ProductForm(props: Props) {
     mode: "onTouched", // messages show after leaving a field, then update while typing
   });
 
-  const dirty = isDirty || change.action !== "keep";
+  const imagesChanged = items.length !== savedIds.length || items.some((it, i) => it.kind !== "saved" || it.id !== savedIds[i]);
+  const dirty = isDirty || imagesChanged;
   const guard = useUnsavedGuard(dirty);
 
+  const descriptionText = useWatch({ control, name: "description" });
   const priceText = useWatch({ control, name: "unitPrice" });
   const rateText = useWatch({ control, name: "gstRate" });
   const paise = rupeesToPaise(priceText);
@@ -105,6 +111,57 @@ export function ProductForm(props: Props) {
     for (const f of withErrors) setError(f, { type: "server", message: fields[f] });
     // The fields are disabled while saving; focus can only land once they are enabled again.
     if (withErrors[0]) setTimeout(() => setFocus(withErrors[0]), 0);
+  }
+
+  /**
+   * Makes the saved images match the picker: remove the ones taken out, upload the new ones, then fix the
+   * order. Returns false (after telling the person) when something failed; the picker then shows what is
+   * really saved, so pressing Save again only does what is left.
+   */
+  async function syncImages(id: string): Promise<boolean> {
+    if (!imagesChanged) return true;
+    try {
+      const keep = new Set(items.flatMap((it) => (it.kind === "saved" ? [it.id] : [])));
+      for (const gone of savedIds.filter((x) => !keep.has(x))) {
+        try {
+          await api.removeImage(id, gone);
+        } catch (err) {
+          if (!(err instanceof ApiError && err.status === 404)) throw err;
+        }
+      }
+      const order: string[] = [];
+      let server = savedIds.filter((x) => keep.has(x));
+      for (const it of items) {
+        if (it.kind === "saved") {
+          order.push(it.id);
+        } else {
+          const list = await api.addImage(id, it.file);
+          const created = list.find((img) => !server.includes(img.id) && !order.includes(img.id));
+          server = list.map((img) => img.id);
+          if (created) order.push(created.id);
+        }
+      }
+      if (order.join() !== server.join()) server = (await api.reorderImages(id, order)).map((img) => img.id);
+      setSavedIds(server);
+      setItems(server.map(savedItem));
+      return true;
+    } catch (err) {
+      try {
+        const list = await api.listImages(id);
+        setSavedIds(list.map((i) => i.id));
+        setItems(list.map((i) => savedItem(i.id)));
+      } catch {
+        /* keep what the person chose */
+      }
+      if (props.mode === "create") {
+        guard.allowLeave();
+        toast.error(`The product was saved, but the images were not: ${messageOf(err)} Add them again here.`);
+        router.replace(`/product/${id}/edit`);
+      } else {
+        toast.error(`The details were saved, but the images were not: ${messageOf(err)} Press Save to try again.`);
+      }
+      return false;
+    }
   }
 
   async function onSubmit(values: ProductFormValues) {
@@ -135,27 +192,13 @@ export function ProductForm(props: Props) {
     setSaved(current);
     reset(toFormValues(current));
 
-    const hadSavedImage = !!current.image;
-    if (change.action !== "keep") {
-      try {
-        if (change.action === "replace") await api.uploadImage(current.id, change.file);
-        else if (hadSavedImage) await api.removeImage(current.id);
-      } catch (err) {
-        if (!(change.action === "remove" && err instanceof ApiError && err.status === 404)) {
-          setSubmitting(false);
-          if (props.mode === "create") {
-            guard.allowLeave();
-            toast.error(`The product was saved, but the image was not: ${messageOf(err)} Choose the image again here.`);
-            router.replace(`/product/${current.id}/edit`);
-          } else {
-            toast.error(`The details were saved, but the image was not: ${messageOf(err)} Press Save to try again.`);
-          }
-          return;
-        }
-      }
+    const imagesSaved = await syncImages(current.id);
+    if (!imagesSaved) {
+      setSubmitting(false);
+      return;
     }
 
-    if (props.mode === "edit" && !hadChanges && change.action === "keep") {
+    if (props.mode === "edit" && !hadChanges && !imagesChanged) {
       toast.info("No changes to save.");
       setSubmitting(false);
       return;
@@ -190,7 +233,7 @@ export function ProductForm(props: Props) {
           {(p) => <Input {...p} className={inputClass} autoComplete="off" disabled={submitting} {...register("name")} />}
         </Field>
 
-        <Field id="unit" label="Unit" required error={errors.unit?.message} hint="A pack holds 10 pieces.">
+        <Field id="unit" label="Unit" required error={errors.unit?.message} hint={`A ${getPack().name.toLowerCase()} holds ${getPack().size} pieces.`}>
           {(p) => (
             <select {...p} className={selectClass} disabled={submitting} {...register("unit")}>
               {UNIT_CODES.map((u) => (
@@ -236,6 +279,30 @@ export function ProductForm(props: Props) {
           </Field>
         )}
 
+        <Field
+          id="description"
+          label="Description"
+          error={errors.description?.message}
+          hint="Optional. Start a line with - for a bullet. **bold**, *italic* and links also work."
+          className="md:col-span-2"
+        >
+          {(p) => (
+            <textarea
+              {...p}
+              rows={5}
+              className="w-full rounded-lg border border-input bg-white px-3 py-2 text-sm disabled:opacity-60"
+              disabled={submitting}
+              {...register("description")}
+            />
+          )}
+        </Field>
+        {descriptionText.trim() !== "" && (
+          <div className="rounded-lg border border-dashed border-gray-300 p-3 md:col-span-2" aria-label="Description preview">
+            <p className="mb-1 text-xs font-medium tracking-wide text-gray-500 uppercase">Preview</p>
+            <MarkdownText text={descriptionText} />
+          </div>
+        )}
+
         <div className="rounded-lg bg-gray-50 p-3 text-sm md:col-span-2" aria-live="polite">
           <p className="font-medium text-gray-800">
             Price including GST:{" "}
@@ -271,14 +338,7 @@ export function ProductForm(props: Props) {
         )}
 
         <div className="md:col-span-2">
-          <LogoPicker
-            saved={savedImage}
-            loadingSaved={imageLoading}
-            change={change}
-            onChange={setChange}
-            disabled={submitting}
-            noun="image"
-          />
+          <ProductImagesPicker productId={productId} items={items} onChange={setItems} disabled={submitting || imagesLoading} />
         </div>
 
         <div className="flex flex-wrap justify-end gap-3 border-t border-gray-100 pt-4 md:col-span-2">

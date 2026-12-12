@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { DEFAULT_PACK, PACK_NAME_MAX, PACK_SIZE_MAX, PACK_SIZE_MIN } from "@/lib/pack-config";
 import { gstinProblem, normalizeGstin } from "../customers/gstin";
 import { NAME_PATTERN } from "../customers/customer-schema";
 import type { BusinessProfile, BusinessProfileInput } from "./business.types";
@@ -35,12 +36,24 @@ export const businessSchema = z.object({
     .transform((v) => v.toUpperCase())
     .pipe(z.string().regex(PREFIX_PATTERN, "Invoice prefix must be 2 to 10 letters or digits.")),
   invoiceFooter: z.string().trim().max(300, "Footer can be at most 300 characters."),
+  setName: z
+    .string()
+    .trim()
+    .min(1, "Set name is required.")
+    .max(PACK_NAME_MAX, `Set name can be at most ${PACK_NAME_MAX} characters.`)
+    .regex(/^[A-Za-z0-9][A-Za-z0-9 ]*$/, "Set name may contain letters, digits and spaces only."),
+  setSize: z
+    .string()
+    .trim()
+    .min(1, "Items per set is required.")
+    .regex(/^\d{1,4}$/, "Items per set must be a whole number.")
+    .refine((v) => Number(v) >= PACK_SIZE_MIN && Number(v) <= PACK_SIZE_MAX, `Items per set must be between ${PACK_SIZE_MIN} and ${PACK_SIZE_MAX}.`),
 });
 
 export type BusinessFormValues = z.input<typeof businessSchema>;
 export type BusinessField = keyof BusinessFormValues;
 
-export const EMPTY_VALUES: BusinessFormValues = { name: "", gstin: "", address: "", invoicePrefix: "KRG", invoiceFooter: "" };
+export const EMPTY_VALUES: BusinessFormValues = { name: "", gstin: "", address: "", invoicePrefix: "KRG", invoiceFooter: "", setName: DEFAULT_PACK.name, setSize: String(DEFAULT_PACK.size) };
 
 export const toFormValues = (p: BusinessProfile): BusinessFormValues => ({
   name: p.name,
@@ -48,6 +61,8 @@ export const toFormValues = (p: BusinessProfile): BusinessFormValues => ({
   address: p.address,
   invoicePrefix: p.invoicePrefix,
   invoiceFooter: p.invoiceFooter ?? "",
+  setName: p.setName ?? DEFAULT_PACK.name,
+  setSize: String(p.setSize ?? DEFAULT_PACK.size),
 });
 
 export function toInput(values: BusinessFormValues): BusinessProfileInput {
@@ -57,6 +72,8 @@ export function toInput(values: BusinessFormValues): BusinessProfileInput {
     gstin: normalizeGstin(values.gstin),
     address: values.address.trim(),
     invoicePrefix: values.invoicePrefix.trim().toUpperCase(),
+    setName: values.setName.trim(),
+    setSize: Number(values.setSize),
     ...(footer ? { invoiceFooter: footer } : {}),
   };
 }

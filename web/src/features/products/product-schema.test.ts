@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { buildUpdate, EMPTY_VALUES, productSchema, toFormValues, toInput } from "./product-schema";
+import { buildUpdate, EMPTY_VALUES, productSchema, toFormValues, toInput, type ProductFormValues } from "./product-schema";
 import type { Product } from "./product.types";
 
-const valid = { name: " Basmati Rice ", unit: "PACK", unitPrice: "1250.50", hsnCode: "10063020", gstRate: "5", isActive: true, openingStock: "" };
+const valid = { name: " Basmati Rice ", unit: "PACK", unitPrice: "1250.50", hsnCode: "10063020", gstRate: "5", description: "", isActive: true, openingStock: "" };
 const saved: Product = {
   id: "1",
   name: "Basmati Rice",
@@ -76,12 +76,34 @@ describe("toInput / toFormValues / buildUpdate", () => {
   });
 
   it("fills the form from a saved product", () => {
-    expect(toFormValues(saved)).toEqual({ name: "Basmati Rice", unit: "PACK", unitPrice: "1250.50", hsnCode: "10063020", gstRate: "5", isActive: true, openingStock: "" });
+    expect(toFormValues(saved)).toEqual({ name: "Basmati Rice", unit: "PACK", unitPrice: "1250.50", hsnCode: "10063020", gstRate: "5", description: "", isActive: true, openingStock: "" });
   });
 
   it("sends nothing when nothing changed, and only what changed otherwise", () => {
     expect(buildUpdate(saved, toFormValues(saved))).toEqual({});
     expect(buildUpdate(saved, { ...toFormValues(saved), unitPrice: "99.90", isActive: false })).toEqual({ unitPrice: 9990, isActive: false });
     expect(buildUpdate(saved, { ...toFormValues(saved), unitPrice: "1250.5" })).toEqual({});
+  });
+});
+
+describe("description", () => {
+  it("is optional, and limited to 5000 characters", () => {
+    expect(messages(valid)).toEqual({});
+    expect(messages({ ...valid, description: "- a\n- b" })).toEqual({});
+    expect(messages({ ...valid, description: "x".repeat(5001) }).description).toMatch(/5000/);
+  });
+
+  it("is sent trimmed on create only when there is one", () => {
+    expect(toInput({ ...(valid as ProductFormValues), description: "  - a  " }).description).toBe("- a");
+    expect(toInput(valid as ProductFormValues)).not.toHaveProperty("description");
+  });
+
+  it("is part of an edit only when it changed, and an empty box clears it", () => {
+    const values = toFormValues(saved);
+    expect(buildUpdate(saved, values)).toEqual({});
+    expect(buildUpdate(saved, { ...values, description: "- new" })).toEqual({ description: "- new" });
+    const withText = { ...saved, description: "- old" };
+    expect(buildUpdate(withText, toFormValues(withText))).toEqual({});
+    expect(buildUpdate(withText, { ...toFormValues(withText), description: "  " })).toEqual({ description: "" });
   });
 });

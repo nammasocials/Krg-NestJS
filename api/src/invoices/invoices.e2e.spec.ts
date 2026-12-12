@@ -352,6 +352,35 @@ describe("invoices (mock database)", () => {
     });
   });
 
+  describe("pdf", () => {
+    const pdfOf = (id: string) =>
+      auth(request(app.getHttpServer()).get(`${API}/invoices/${id}/pdf`))
+        .buffer(true)
+        .parse((res, cb) => {
+          const chunks: Buffer[] = [];
+          res.on("data", (c: Buffer) => chunks.push(c));
+          res.on("end", () => cb(null, Buffer.concat(chunks)));
+        });
+
+    it("downloads a real PDF named after the invoice number, for issued and cancelled invoices", async () => {
+      const inv = (await invoice(same, [{ productId: pen, quantity: 2 }, { productId: box, quantity: 1 }]).expect(201)).body.data;
+      const res = await pdfOf(inv.id).expect(200);
+      expect(res.headers["content-type"]).toBe("application/pdf");
+      expect(res.headers["content-disposition"]).toBe(`attachment; filename="${inv.invoiceNo.replace(/\//g, "-")}.pdf"`);
+      const body = res.body as Buffer;
+      expect(body.subarray(0, 5).toString()).toBe("%PDF-");
+      expect(body.length).toBeGreaterThan(2000);
+
+      await auth(request(app.getHttpServer()).post(`${API}/invoices/${inv.id}/cancel`)).send({ reason: "wrong customer" }).expect(200);
+      expect(((await pdfOf(inv.id).expect(200)).body as Buffer).subarray(0, 5).toString()).toBe("%PDF-");
+    });
+
+    it("404 for an unknown invoice and 401 without a token", async () => {
+      await pdfOf("0123456789abcdef01234567").expect(404);
+      await request(app.getHttpServer()).get(`${API}/invoices/0123456789abcdef01234567/pdf`).expect(401);
+    });
+  });
+
   describe("e-way bill", () => {
     it("attach, download, replace, remove; not for a cancelled invoice", async () => {
       const inv = (await invoice(same, [{ productId: pen, quantity: 1 }]).expect(201)).body.data;

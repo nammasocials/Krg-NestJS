@@ -17,6 +17,7 @@ const LABELS: Record<ProductField, string> = {
   unitPrice: "Price",
   hsnCode: "HSN code",
   gstRate: "GST rate",
+  description: "Description",
   isActive: "Status",
   openingStock: "Opening stock",
 };
@@ -28,6 +29,7 @@ const PREFIXES: [RegExp, ProductField][] = [
   [/^unitPrice\b/, "unitPrice"],
   [/^hsnCode\b/, "hsnCode"],
   [/^gstRate\b/, "gstRate"],
+  [/^description\b/, "description"],
   [/^isActive\b/, "isActive"],
   [/^openingStock\b/, "openingStock"],
 ];

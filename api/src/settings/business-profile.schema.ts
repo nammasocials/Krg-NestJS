@@ -2,6 +2,7 @@ import { Prop, Schema, SchemaFactory } from "@nestjs/mongoose";
 import { type HydratedDocument, Types } from "mongoose";
 import { stateCodeOf } from "../customers/gstin";
 import { DEFAULT_NUMBER_TEMPLATE } from "../invoices/number-template";
+import { DEFAULT_SET_NAME, DEFAULT_SET_SIZE, SET_SIZE_MAX, SET_SIZE_MIN } from "../products/units";
 
 export const BUSINESS_PROFILE_ID = "businessProfile";
 
@@ -54,6 +55,14 @@ export class BusinessProfile {
 
   @Prop({ trim: true, maxlength: 300 })
   invoiceFooter?: string;
+
+  /** What a set of items is called on the products page (default "Pack"). */
+  @Prop({ default: DEFAULT_SET_NAME, trim: true, minlength: 1, maxlength: 20 })
+  setName!: string;
+
+  /** How many pieces one set holds (default 10). */
+  @Prop({ type: Number, default: DEFAULT_SET_SIZE, min: SET_SIZE_MIN, max: SET_SIZE_MAX, validate: Number.isInteger })
+  setSize!: number;
 
   @Prop({ type: BusinessLogo })
   logo?: BusinessLogo;

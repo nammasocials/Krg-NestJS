@@ -16,6 +16,23 @@ export const UNITS: Readonly<Record<UnitCode, UnitInfo>> = {
   PACK: { name: "Pack", plural: "Packs", short: "pk", shortPlural: "pks", baseQty: 10 },
 };
 
+export const DEFAULT_SET_NAME = "Pack";
+export const DEFAULT_SET_SIZE = 10;
+export const SET_SIZE_MIN = 2;
+export const SET_SIZE_MAX = 1000;
+
+/** Applies the site setting "set name / items per set" to the PACK unit. One site, so one process-wide value. */
+export function configurePack(name: string, size: number): void {
+  const clean = name.trim() || DEFAULT_SET_NAME;
+  const isDefault = clean === DEFAULT_SET_NAME;
+  const pack = UNITS.PACK;
+  pack.name = clean;
+  pack.plural = isDefault ? "Packs" : `${clean}s`;
+  pack.short = isDefault ? "pk" : clean.slice(0, 3).toLowerCase();
+  pack.shortPlural = isDefault ? "pks" : `${pack.short}s`;
+  pack.baseQty = Number.isInteger(size) && size >= SET_SIZE_MIN ? size : DEFAULT_SET_SIZE;
+}
+
 export const isUnit = (value: unknown): value is UnitCode =>
   typeof value === "string" && (UNIT_CODES as readonly string[]).includes(value);
 

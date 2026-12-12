@@ -30,13 +30,15 @@ import {
   type BusinessFormValues,
 } from "./business-schema";
 
-const FIELD_ORDER: BusinessField[] = ["name", "gstin", "address", "invoicePrefix", "invoiceFooter"];
+const FIELD_ORDER: BusinessField[] = ["name", "gstin", "address", "invoicePrefix", "invoiceFooter", "setName", "setSize"];
 const LABELS: Record<BusinessField, string> = {
   name: "Business name",
   gstin: "GSTIN",
   address: "Address",
   invoicePrefix: "Invoice prefix",
   invoiceFooter: "Invoice footer",
+  setName: "Set name",
+  setSize: "Items per set",
 };
 
 const messageOf = (err: unknown) =>
@@ -262,6 +264,26 @@ export function BusinessForm({ initial }: { initial: BusinessProfile | null }) {
 
         <Field id="invoiceFooter" label="Invoice footer" error={errors.invoiceFooter?.message} className="md:col-span-2">
           {(p) => <Input {...p} className="h-10" disabled={submitting} {...register("invoiceFooter")} />}
+        </Field>
+
+        <Field
+          id="setName"
+          label="Set name"
+          required
+          error={errors.setName?.message}
+          hint='What a group of items is called on the products page, e.g. "Pack", "Box", "Dozen".'
+        >
+          {(p) => <Input {...p} maxLength={20} className="h-10" autoComplete="off" disabled={submitting} {...register("setName")} />}
+        </Field>
+
+        <Field
+          id="setSize"
+          label="Items per set"
+          required
+          error={errors.setSize?.message}
+          hint="How many pieces one set holds (2 to 1000). Stock stays counted in pieces, so changing this reprices products sold by the set."
+        >
+          {(p) => <Input {...p} inputMode="numeric" maxLength={4} className="h-10" autoComplete="off" disabled={submitting} {...register("setSize")} />}
         </Field>
 
         <div className="md:col-span-2">

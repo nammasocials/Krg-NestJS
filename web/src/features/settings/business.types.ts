@@ -6,6 +6,8 @@ export interface BusinessProfile {
   invoicePrefix: string;
   invoiceNumberTemplate: string;
   invoiceFooter?: string;
+  setName?: string;
+  setSize?: number;
   logo?: { mime: string; size: number };
 }
 
@@ -17,4 +19,6 @@ export interface BusinessProfileInput {
   /** Left out = keep the current one. */
   invoiceNumberTemplate?: string;
   invoiceFooter?: string;
+  setName?: string;
+  setSize?: number;
 }

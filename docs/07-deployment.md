@@ -20,14 +20,24 @@ How to run the system outside a developer machine, keep it safe, and move the ol
 
 For production, replace the root MongoDB user with the two users of doc 03 §7: `krg_migrator` (collections and indexes) for the `migrate` job and `krg_app` (read/write; insert and find only on `stockMovements` and `auditLogs`) for the API, and put each in its own connection string.
 
-## 2a. Windows without Docker: NS Invoice Manager
-For a Windows PC that has no Docker, a small control panel, `NSInvoiceManager.exe`, replaces `start-local.bat`. The site runs on the **Node.js and MongoDB installed on that PC** (nothing is bundled in the exe or the folder, and it needs no Electron).
+## 2a. Windows without Docker: NS Invoice Setup and Manager
+For a Windows PC without Docker, one installer file, **`NSInvoice-Setup.exe`** (about 31 MB), installs the site and a control panel, **`NSInvoiceManager.exe`**. The site runs on the **Node.js 24+ installed on that PC** and on a MongoDB you choose (nothing else is bundled, no Electron).
 
-**The project.** `manager/` is a normal .NET project (`NSInvoiceManager.csproj`, WinForms, .NET Framework 4.8 which is built into Windows 10/11, split into `Program.cs`, `MainForm.cs`, `Cfg.cs`, `Tools.cs`). `dotnet build manager -c Release` or `dotnet publish manager -c Release -o <folder>` gives `NSInvoiceManager.exe` (plus a small `.config`) that runs with nothing else installed.
+**The setup wizard** (double-click, no administrator rights):
+1. **Install folder:** type or browse to any drive and folder, for example `D:\NSInvoice`. The folder is created; running the setup again on the same folder is an update and keeps `data\`.
+2. **MongoDB**, one of: (a) *a MongoDB ZIP you already have*: extracted into `mongodb\` in the install folder and used by the manager; (b) *a connection string* (a server on your network or Atlas; optional user name and password boxes; database defaults to `krg`); (c) *decide later* in the manager's Setup tab.
+3. It extracts only the program files into `app\` and creates `data\`, adds **Start menu and Desktop shortcuts**, an entry in Windows' *Installed apps* (uninstall), and offers to start the manager.
 
-**Build the installer package** (on a machine with the repo, Node 24, corepack and the .NET SDK): `powershell -ExecutionPolicy Bypass -File scripts\build-release.ps1`. It writes `release\NSInvoiceManager-Setup\` (and the same as `release\NSInvoiceManager-Setup.zip`, about 35 MB): `Install.bat`, `NSInvoiceManager.exe` and `app.zip`, which holds the production API and the Next.js standalone web app, both already built and flattened so they do not depend on the build machine's pnpm links. If the build stops once on the Next.js security notice, run it again.
+```
+D:\NSInvoice\
+  NSInvoiceManager.exe   control panel (Run, Setup, License, Admin)
+  app\                   program files: api and web (hidden, locked against edits)
+  data\                  settings.ini, license.lic, mongo\, uploads\, logs\
+  mongodb\               only if a ZIP was chosen
+```
+**Locking `app\`:** the folder is Hidden + System, its files are read-only, and a deny rule (no write, no new files, no attribute changes for the installing Windows user; reading is untouched) stops edits and new files by accident. It is a guard against accidents, **not security**: the Windows user who installed can undo it, and the setup itself unlocks and re-locks it for an update. (Denying DELETE is not used: Node cannot open files that deny it.) Next.js needs one writable folder inside, `app\web\web\.next\cache`, which stays writable.
 
-**On the target PC:** install Node.js 24+ and MongoDB (Setup tab explains the choices), unzip the package, run `Install.bat`, type an install folder **on any drive** (for example `D:\NSInvoiceManager`; it must be writable) and it unpacks the site there, copies the exe, makes a desktop shortcut and starts the manager. Running it again on an existing folder updates the program files and keeps `data\` (database, license, settings, uploads). No administrator rights are needed.
+**The manager** tabs:
 
 | Tab | What it does |
 |---|---|
@@ -36,9 +46,15 @@ For a Windows PC that has no Docker, a small control panel, `NSInvoiceManager.ex
 | **Admin** | **Reset ALL super admin passwords to admin**, or reset one named user. Enabled only after the license has been opened with the right passphrase, so only the license holder can do it. The person must choose a new password at the next sign-in and is signed out everywhere. |
 | **Run** | **Start site** needs an opened license (an expired one asks to continue read-only). It starts MongoDB if needed, runs migrations and seed, starts the API (5000) and the web app (4000), waits until both answer, then opens the browser. Shows the status of each part, the site link (http://localhost:4000) with **Open** and **Copy**, and **Stop**. Log lines are also written to `data\logs`. |
 
-Files it keeps in `data\` next to the exe: `settings.ini` (generated JWT secret, ports; **keep private**), `license.lic`, `mongo\`, `uploads\`, `logs\`. Back up `mongo` (or use `mongodump`) and `uploads` together. `settings.ini` also accepts `WebPort`, `MongoPort`, `NodePath`, `MongodPath`, `MongoMode` (`local` or `uri`) and `MongoUri`; the Setup tab writes them.
+Files it keeps in `data\` next to the exe (or the fallback above): `settings.ini` (generated JWT secret, ports; **keep private**), `license.lic`, `mongo\`, `uploads\`, `logs\`. Back up `mongo` (or use `mongodump`) and `uploads` together. `settings.ini` also accepts `WebPort`, `MongoPort`, `NodePath`, `MongodPath`, `MongoMode` (`local` or `uri`) and `MongoUri`; the Setup tab writes them.
 
 **Limits:** the API port is fixed at 5000 (the web app is built to forward `/api` there). Closing the window stops the site; it is not a Windows service. The site is meant to be opened as `http://localhost:4000` on that PC (production cookies are marked Secure, which browsers accept on localhost only). The exe is not code-signed, so Windows SmartScreen may warn. `start-local.bat` stays as the developer launcher (it runs the dev servers from the repo).
+
+**Silent install and removal (roll-outs):** `NSInvoice-Setup.exe /silent /dir=D:\NSInvoice [/mongozip=C:\x\mongodb.zip | /uri=mongodb://...]` (result code 0 = installed, details in `%TEMP%\ns-setup.log`); `NSInvoiceManager.exe /uninstall` asks before removing (keeping or deleting `data\`), or `/uninstall /silent [/wipe]`.
+
+**Building the installer** (on a machine with the repo, Node 24, corepack and the .NET SDK): `powershell -ExecutionPolicy Bypass -File scripts\build-setup.ps1` (add `-SkipApp` to reuse `manager\app`). It runs `scripts\prepare-app.ps1` (API collected with `pnpm deploy --config.node-linker=hoisted`, Next.js standalone app flattened, both into `manager\app`), publishes the manager (`manager\` is a .NET Framework 4.8 project, built into Windows 10/11; `dotnet publish` copies `app\` next to the exe), packs exe + `app\` into a payload and embeds it in the wizard project `setup\`, giving `release\NSInvoice-Setup.exe`. If the build stops once on the Next.js security notice, run it again.
+
+**Limits:** the API port is fixed at 5000. Closing the manager stops the site (it is not a Windows service). Open the site as `http://localhost:4000` on that PC (production cookies are Secure; browsers accept that on localhost only). The exe is not code-signed: Windows SmartScreen may warn, and some security products may remove or block an unsigned installer (this happened on the development PC; sign the exe or whitelist it). `start-local.bat` stays as the developer launcher.
 
 ## 3. Releases
 - CI (`.github/workflows/ci.yml`): lint, typecheck, tests and build for the API and the web app, then both images.

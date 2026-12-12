@@ -15,7 +15,7 @@ describe("branding helpers", () => {
   it("reads the API answer, and treats every failure as 'not configured'", async () => {
     const ok = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ data: { tenantName: "Krg", hasLogo: true, logoVersion: "v1" } }) });
     vi.stubGlobal("fetch", ok);
-    expect(await fetchBranding("http://api")).toEqual({ tenantName: "Krg", hasLogo: true, logoVersion: "v1" });
+    expect(await fetchBranding("http://api")).toEqual({ tenantName: "Krg", hasLogo: true, logoVersion: "v1", setName: "Pack", setSize: 10 });
     expect(ok).toHaveBeenCalledWith("http://api/api/v1/branding", expect.anything());
 
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: false }));

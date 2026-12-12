@@ -4,6 +4,7 @@ dist/
 .env
 .env.local
 api/.data/
+uploads/
 *.log
 .DS_Store
 *.tsbuildinfo
@@ -15,3 +16,9 @@ release/
 manager/*.exe
 manager/bin/
 manager/obj/
+manager/app/
+manager/.app-raw/
+manager/publish/
+.vs/
+*.csproj.user
+release/

@@ -4,6 +4,7 @@ import { ApiOperation, ApiTags } from "@nestjs/swagger";
 import type { Response } from "express";
 import type { Model } from "mongoose";
 import { Public } from "../auth/decorators";
+import { DEFAULT_SET_NAME, DEFAULT_SET_SIZE } from "../products/units";
 import { BusinessLogoService } from "./business-logo.service";
 import { BUSINESS_PROFILE_ID, BusinessProfile } from "./business-profile.schema";
 
@@ -13,6 +14,9 @@ export interface Branding {
   hasLogo: boolean;
   /** Changes when the logo does: used to bust the browser cache. */
   logoVersion: string | null;
+  /** What a set of items is called and how many pieces it holds (products page). */
+  setName: string;
+  setSize: number;
 }
 
 /** What the login page and the loading screen need before anyone has signed in. Nothing private is here. */
@@ -28,11 +32,13 @@ export class BrandingController {
   @Get()
   @ApiOperation({ summary: "Tenant name and whether a logo is set (public)" })
   async get(): Promise<Branding> {
-    const profile = await this.profiles.findById(BUSINESS_PROFILE_ID, { name: 1, logo: 1, updatedAt: 1 }).lean<{ name: string; logo?: { fileId: unknown }; updatedAt?: Date }>();
+    const profile = await this.profiles.findById(BUSINESS_PROFILE_ID, { name: 1, logo: 1, updatedAt: 1, setName: 1, setSize: 1 }).lean<{ name: string; logo?: { fileId: unknown }; updatedAt?: Date; setName?: string; setSize?: number }>();
     return {
       tenantName: profile?.name ?? null,
       hasLogo: !!profile?.logo,
       logoVersion: profile?.logo ? String(profile.logo.fileId) : null,
+      setName: profile?.setName ?? DEFAULT_SET_NAME,
+      setSize: profile?.setSize ?? DEFAULT_SET_SIZE,
     };
   }
 

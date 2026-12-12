@@ -16,6 +16,7 @@ export function createInvoicesApi(client: Pick<ApiClient, "request" | "requestBl
       form.append("file", file);
       return client.request<Invoice>(`${BASE}/${id}/eway-bill`, { method: "PUT", body: form });
     },
+    getPdfBlob: (id: string) => client.requestBlob(`${BASE}/${id}/pdf`),
     getEwayBillBlob: (id: string) => client.requestBlob(`${BASE}/${id}/eway-bill`),
     removeEwayBill: (id: string) => client.request<void>(`${BASE}/${id}/eway-bill`, { method: "DELETE" }),
   };

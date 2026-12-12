@@ -2,7 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { createReadStream, type ReadStream } from "node:fs";
 import { mkdir, rename, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { Injectable } from "@nestjs/common";
+import { Injectable, type OnModuleInit } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import type { Env } from "../config/env.schema";
 
@@ -19,11 +19,16 @@ const KEY = /^[a-z][a-z0-9-]{1,30}\/[0-9a-f]{2}\/[0-9a-f]{64}\.(jpg|png|webp)$/;
  * in keys, so moving to S3-compatible storage later does not change them.
  */
 @Injectable()
-export class StorageService {
+export class StorageService implements OnModuleInit {
   readonly root: string;
 
   constructor(config: ConfigService<Env, true>) {
     this.root = path.resolve(config.get("UPLOAD_DIR", { infer: true }));
+  }
+
+  /** Creates the upload folder (and parents) on start if it is not there yet. */
+  async onModuleInit(): Promise<void> {
+    await mkdir(this.root, { recursive: true });
   }
 
   /** Saves the bytes (once per distinct content) and returns the key. Same bytes, same key. */

@@ -14,6 +14,8 @@ export const OPENING_STOCK_MESSAGE = `Enter a whole number of pieces from 0 to $
 /** Same rule as the API's `openingStock`: a whole number from 0 to 1,000,000. */
 export const isValidOpeningStock = (n: number): boolean => Number.isInteger(n) && n >= 0 && n <= MAX_OPENING_STOCK;
 
+export const MAX_DESCRIPTION = 5000;
+
 export const PRICE_MESSAGE ="Enter the price in rupees, up to 2 decimals (for example 1250.50).";
 
 export const productSchema = z.object({
@@ -40,6 +42,8 @@ export const productSchema = z.object({
     .string()
     .min(1, "Choose a GST rate.")
     .refine((v) => (GST_RATES as readonly number[]).includes(Number(v)), "Choose a GST rate from the list."),
+  /** Markdown text (a line starting with "- " is a bullet); optional. */
+  description: z.string().max(MAX_DESCRIPTION, `Description can be at most ${MAX_DESCRIPTION} characters.`),
   isActive: z.boolean(),
   /** Text in the box; empty means 0. Only used when adding a product. */
   openingStock: z
@@ -51,7 +55,7 @@ export const productSchema = z.object({
 export type ProductFormValues = z.infer<typeof productSchema>;
 export type ProductField = keyof ProductFormValues;
 
-export const EMPTY_VALUES: ProductFormValues = { name: "", unit: "PIECE", unitPrice: "", hsnCode: "", gstRate: "", isActive: true, openingStock: "" };
+export const EMPTY_VALUES: ProductFormValues = { name: "", unit: "PIECE", unitPrice: "", hsnCode: "", gstRate: "", description: "", isActive: true, openingStock: "" };
 
 export function toFormValues(product: Product): ProductFormValues {
   return {
@@ -60,6 +64,7 @@ export function toFormValues(product: Product): ProductFormValues {
     unitPrice: paiseToRupees(product.unitPrice),
     hsnCode: product.hsnCode,
     gstRate: String(product.gstRate),
+    description: product.description ?? "",
     isActive: product.isActive,
     openingStock: "", // never edited after creation: stock changes through stock entries
   };
@@ -74,6 +79,7 @@ export function toInput(values: ProductFormValues): ProductInput {
     unitPrice: rupeesToPaise(values.unitPrice) ?? 0,
     hsnCode: values.hsnCode.trim(),
     gstRate: Number(values.gstRate) as ProductInput["gstRate"],
+    ...(values.description.trim() ? { description: values.description.trim() } : {}),
     ...(opening > 0 ? { openingStock: opening } : {}),
   };
 }
@@ -88,6 +94,9 @@ export function buildUpdate(saved: Product, values: ProductFormValues): ProductU
   if (next.unitPrice !== saved.unitPrice) changes.unitPrice = next.unitPrice;
   if (next.hsnCode !== saved.hsnCode) changes.hsnCode = next.hsnCode;
   if (next.gstRate !== saved.gstRate) changes.gstRate = next.gstRate;
+  // An empty box clears a saved description.
+  const description = values.description.trim();
+  if (description !== (saved.description ?? "")) changes.description = description;
   if (values.isActive !== saved.isActive) changes.isActive = values.isActive;
   return changes;
 }

@@ -10,6 +10,7 @@ export type Action =
   | "product.delete"
   | "invoice.cancel"
   | "invoice.ewayBillRemove"
+  | "report.audit"
   | "settings.edit"
   | "users.manage"
   | "users.manageSuperAdmin";
@@ -21,6 +22,7 @@ const RULES: Record<Action, readonly Role[]> = {
   "product.delete": ADMINS,
   "invoice.cancel": ADMINS,
   "invoice.ewayBillRemove": ADMINS,
+  "report.audit": ADMINS,
   "settings.edit": ADMINS,
   "users.manage": ADMINS,
   "users.manageSuperAdmin": ["SUPER_ADMIN"],

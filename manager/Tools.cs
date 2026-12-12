@@ -43,6 +43,9 @@ namespace NSInvoiceManager
         {
             string saved = Cfg.Get("MongodPath", "");
             if (saved.Length > 0 && File.Exists(saved)) return saved;
+            // The setup wizard extracts a chosen MongoDB ZIP into <install folder>\mongodb.
+            string extracted = MongodIn(Path.Combine(Cfg.AppDir, "mongodb"));
+            if (extracted != null) return extracted;
             string root = Path.Combine(Environment.GetEnvironmentVariable("ProgramFiles") ?? "C:\\Program Files", "MongoDB\\Server");
             if (!Directory.Exists(root)) return null;
             List<string> found = new List<string>();

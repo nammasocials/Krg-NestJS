@@ -422,3 +422,4 @@ Status legend: ⬜ To Do · 🟦 In Progress · ✅ Done
 | US38 | see a module overview and switch the list between table and grid | T078–T079 | ✅ |
 | US39 | edit an invoice's notes without touching its tax figures | T080 | ✅ |
 | US40 | know which libraries can export invoices and reports | T081 | ✅ (research) |
+| US41 | run sales, customer, stock and audit reports with filters, and print them or save them as PDF or Excel | T088 | ✅ |

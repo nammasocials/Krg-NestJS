@@ -28,15 +28,21 @@ export interface ProductPage {
   totalPages: number;
 }
 
-export interface ProductImage {
-  fileId: string;
+/** One image of a product (`GET /products/:id/images`), in order; the first is the cover. */
+export interface ProductImageInfo {
+  id: string;
   mime: string;
   size: number;
+  sortOrder: number;
 }
+
+/** The most images one product can have (same limit as the API). */
+export const MAX_PRODUCT_IMAGES = 10;
 
 /** A whole product (`GET /products/:id`). */
 export interface Product extends Omit<ProductListItem, "hasImage"> {
-  image?: ProductImage;
+  /** Markdown text; empty or missing when there is none. */
+  description?: string;
   isDeleted: boolean;
   createdBy?: string;
   updatedBy?: string;
@@ -49,6 +55,8 @@ export interface ProductInput {
   unitPrice: number;
   hsnCode: string;
   gstRate: GstRate;
+  /** Markdown text. On an update, an empty string clears it. */
+  description?: string;
   /** Pieces on hand at creation; left out when 0. Only accepted on create. */
   openingStock?: number;
 }

@@ -8,6 +8,7 @@ import { StockService } from "../stock/stock.service";
 import type { CreateProductDto } from "./dto/create-product.dto";
 import type { UpdateProductDto } from "./dto/update-product.dto";
 import type { ListProductsQuery, ProductSort } from "./dto/list-products.query";
+import { ProductImage } from "./product-image.schema";
 import { Product, type ProductDocument } from "./product.schema";
 
 export const PRODUCT_NAME_EXISTS = "PRODUCT_NAME_EXISTS";
@@ -60,6 +61,7 @@ function sortSpec(sort: ProductSort): Record<string, 1 | -1> {
 export class ProductsService {
   constructor(
     @InjectModel(Product.name) private readonly products: Model<Product>,
+    @InjectModel(ProductImage.name) private readonly images: Model<ProductImage>,
     @InjectConnection() private readonly connection: Connection,
     private readonly audit: AuditService,
     private readonly stock: StockService,
@@ -86,6 +88,11 @@ export class ProductsService {
       this.products.countDocuments(filter),
     ]);
 
+    // One query for the whole page: which of these products have at least one image.
+    const withImage = new Set(
+      (await this.images.distinct("productId", { productId: { $in: docs.map((p) => p._id) } })).map(String),
+    );
+
     return {
       items: docs.map((p) => ({
         id: String(p._id),
@@ -96,7 +103,7 @@ export class ProductsService {
         gstRate: p.gstRate,
         stock: { qtyOnHand: p.stock?.qtyOnHand ?? 0 },
         isActive: p.isActive,
-        hasImage: !!p.image,
+        hasImage: withImage.has(String(p._id)),
         createdAt: (p as unknown as { createdAt: Date }).createdAt,
         updatedAt: (p as unknown as { updatedAt: Date }).updatedAt,
       })),

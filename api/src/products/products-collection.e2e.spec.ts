@@ -66,7 +66,7 @@ describe("products collection (mock database)", () => {
     expect(p.stock.qtyOnHand).toBe(0);
     expect(p.isActive).toBe(true);
     expect(p.isDeleted).toBe(false);
-    expect(p.image).toBeUndefined();
+    expect(p.description).toBeUndefined();
     expect((p as unknown as { createdAt: Date }).createdAt).toBeInstanceOf(Date);
   });
 

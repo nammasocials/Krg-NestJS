@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { useMemo, useRef, useState } from "react";
-import { ArrowLeft, Download, Paperclip } from "lucide-react";
+import { ArrowLeft, Download, FileText, Paperclip } from "lucide-react";
 import { Button } from "@/components/ui/shared/button";
 import { useConfirm } from "@/components/ui/shared/confirm-dialog";
 import { Input } from "@/components/ui/shared/input";
@@ -13,7 +13,7 @@ import { ApiError, NetworkError } from "@/lib/api/client";
 import { createInvoicesApi } from "@/lib/api/invoices";
 import { can } from "@/lib/auth/can";
 import { useAuth } from "@/lib/auth/use-auth";
-import { formatDate, formatRupees } from "../products/format";
+import { formatDate, formatRupees, unitShort } from "../products/format";
 import { checkLogoFile, LOGO_ACCEPT } from "../customers/logo-file";
 import { STATE_NAMES } from "../customers/state-names";
 import { formatInvoiceDate, supplyLabel } from "./format";
@@ -96,6 +96,25 @@ function Details({ invoice, onChange }: { invoice: Invoice; onChange: (i: Invoic
     }
   }
 
+  async function onDownloadPdf() {
+    setBusy(true);
+    try {
+      const blob = await api.getPdfBlob(invoice.id);
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `${invoice.invoiceNo.replace(/[^A-Za-z0-9._-]+/g, "-")}.pdf`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    } catch (err) {
+      toast.error(messageOf(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function onView() {
     setBusy(true);
     try {
@@ -139,7 +158,12 @@ function Details({ invoice, onChange }: { invoice: Invoice; onChange: (i: Invoic
               {formatInvoiceDate(invoice.invoiceDate)} · {supplyLabel(invoice.supplyType)}
             </p>
           </div>
-          <StatusBadge status={invoice.status} />
+          <div className="flex items-center gap-3">
+            <Button variant="outline" className="h-9 px-3" disabled={busy} onClick={onDownloadPdf}>
+              {busy ? <Spinner /> : <FileText aria-hidden="true" />} Download PDF
+            </Button>
+            <StatusBadge status={invoice.status} />
+          </div>
         </div>
 
         {cancelled && (
@@ -206,7 +230,7 @@ function Details({ invoice, onChange }: { invoice: Invoice; onChange: (i: Invoic
                   <td className="py-2 pr-3">{i.lineNo}</td>
                   <td className="py-2 pr-3 break-words">{i.name}</td>
                   <td className="py-2 pr-3 font-mono">{i.hsnCode}</td>
-                  <td className="py-2 pr-3 text-right tabular-nums">{i.quantity} {i.unit === "PACK" ? "pk" : "pc"}</td>
+                  <td className="py-2 pr-3 text-right tabular-nums">{i.quantity} {unitShort(i.unit)}</td>
                   <td className="py-2 pr-3 text-right"><Money paise={i.unitPrice} /></td>
                   <td className="py-2 pr-3 text-right"><Money paise={i.taxableAmount} /></td>
                   <td className="py-2 pr-3 text-right">

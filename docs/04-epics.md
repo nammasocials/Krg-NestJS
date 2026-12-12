@@ -31,7 +31,7 @@ Status legend: ⬜ To Do · 🟦 In Progress · ✅ Done
 | E10 | Users, roles and first-login password | ✅ | Built 2026-12-11: US30–US33, T067–T072 |
 | E11 | Settings and branding | ✅ | Built 2026-12-11: US34–US36, T073–T075 |
 | E12 | Module tabs, overviews and list layouts | ✅ | Built 2026-12-11: US37–US39, T076–T080 |
-| E13 | Exports (research) | ✅ | Research delivered 2026-12-11: US40, T081 (doc 08); nothing built |
+| E13 | Exports (research) | ✅ | Research delivered 2026-12-11 (US40, T081, doc 08); single-invoice PDF built 2026-12-12 (T087); six reports with print, PDF and Excel built 2026-12-12 (US41, T088) |
 
 ---
 
@@ -193,7 +193,7 @@ Let staff manage the customers they invoice: a searchable, paginated list, a det
 3. **Address is structured:** address line (required), city (required), pincode (6 digits, required) instead of one free-text string. Old addresses are split best-effort by the E08 migration.
 4. **Search** is case-insensitive "contains" over name, email, phone and GSTIN using an escaped pattern: simple and fine up to a few tens of thousands of customers; revisit with a text index if it grows.
 5. **Audit service is pulled forward into E03** (T026) so every later module is audited from the start; E08 keeps only the data-migration and reporting parts.
-6. **Logo files are stored as uploaded** (type and size checked by content, no resizing in this phase), under `UPLOAD_DIR` (default `api/.data/uploads`, git-ignored), never served statically.
+6. **Logo files are stored as uploaded** (type and size checked by content, no resizing in this phase), under `UPLOAD_DIR` (default `uploads/` in the project root, created on start if missing, git-ignored), never served statically.
 7. **Roles:** ADMIN and SUPER_ADMIN can do everything with customers (the old system had no roles). Delete is always allowed; invoices keep their own customer snapshot, so deleting never changes issued invoices.
 8. Page sizes 10 / 25 / 50, default 10, newest first unless sorted.
 
@@ -476,7 +476,7 @@ A Windows control panel that replaces `start-local.bat` for people who run the s
 - AC2: License tab creates (passphrase twice), checks and renews the license and shows its status.
 - AC3: Admin tab resets all super admins, or one user, to `admin`, only after the license opened.
 - AC4: Run tab starts and stops MongoDB, API and web app, and shows the site link with Open and Copy.
-- AC5: `manager/` is a .NET project (`dotnet publish` gives the exe); `scripts/build-release.ps1` produces `NSInvoiceManager-Setup` (`Install.bat`, the exe and `app.zip` with the built API and web app); `Install.bat` unpacks into a folder on any drive and the target PC needs only Node and MongoDB.
+- AC5: one `NSInvoice-Setup.exe` (setup wizard with the manager and the built apps inside, built by `scripts/build-setup.ps1`) asks for an install folder on any drive and a MongoDB choice (extract a ZIP, a connection string, or later), extracts only the app files into a hidden, locked `app` folder next to `data`, creates Start menu and Desktop shortcuts and an uninstall entry.
 
 Details and limits: doc 07 §2a.
 
@@ -484,4 +484,12 @@ Details and limits: doc 07 §2a.
 
 **Status:** ✅ Research delivered 2026-12-11 (nothing built)
 
-Options for single-invoice export and report generation, with a recommendation (server-side `pdfmake` for invoices, CSV then XLSX for reports) are in [08-export-options.md](08-export-options.md). Building them waits for the PDF structure (decision 10 of E06).
+Options for single-invoice export and report generation, with a recommendation (server-side `pdfmake` for invoices, CSV then XLSX for reports) are in [08-export-options.md](08-export-options.md). **Built 2026-12-12 (T087):** the single-invoice PDF (`GET /invoices/:id/pdf`, "Download PDF" on the invoice page). **Built 2026-12-12 (T088):** six reports (sales summary, sales by customer, sales by product, customer statement, stock valuation, audit trail) with on-screen filters, Print, PDF (`pdfmake`) and Excel (`exceljs`). CSV was not built.
+
+
+## Product descriptions and multiple images (added)
+
+- A product has an optional **description** (Markdown subset, max 5000 characters): a line starting with `- ` is a bullet; `**bold**`, `*italic*`, `` `code` `` and http(s) links work. It is rendered by the web app without ever interpreting raw HTML.
+- A product can have up to 10 **images** in the `productImages` collection (one row per image: `productId`, `fileId` pointing at the shared `fileAssets` table, `sortOrder`). The first is the cover. Endpoints: `GET/POST /products/:id/images`, `GET/DELETE /products/:id/images/:imageId`, `PUT /products/:id/images/order`, and `GET /products/:id/image` (cover).
+- Customer logos and invoice e-way bills keep pointing at `fileAssets` by `fileId`; all files live under the same `UPLOAD_DIR`.
+- Migration `20261212100000-create-product-images` moves each product's old single image into `productImages`.

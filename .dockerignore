@@ -2,6 +2,7 @@
 **/.next
 **/dist
 **/.data
+uploads
 **/.env
 **/.env.local
 .git

@@ -12,6 +12,6 @@ import { BusinessProfileService } from "./business-profile.service";
   imports: [AuditModule, FilesModule, MongooseModule.forFeature([{ name: BusinessProfile.name, schema: BusinessProfileSchema }])],
   controllers: [BusinessProfileController, BrandingController],
   providers: [BusinessProfileService, BusinessLogoService],
-  exports: [MongooseModule, BusinessProfileService],
+  exports: [MongooseModule, BusinessProfileService, BusinessLogoService],
 })
 export class SettingsModule {}

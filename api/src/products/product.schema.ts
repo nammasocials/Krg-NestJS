@@ -16,18 +16,6 @@ export class ProductStock {
   qtyOnHand!: number;
 }
 
-@Schema({ _id: false, versionKey: false })
-export class ProductImage {
-  @Prop({ type: Types.ObjectId, required: true })
-  fileId!: Types.ObjectId;
-
-  @Prop({ required: true })
-  mime!: string;
-
-  @Prop({ required: true, min: 1 })
-  size!: number;
-}
-
 /**
  * A product we sell. `unitPrice` is whole paise; `gstRate` is one slab (the intra-state split into
  * CGST and SGST is worked out at invoice time). Deleting is soft, so the name of a deleted product can
@@ -73,11 +61,12 @@ export class Product {
   @Prop({ type: Number, required: true, enum: GST_RATES })
   gstRate!: (typeof GST_RATES)[number];
 
+  /** Markdown text: a line starting with "- " is a bullet. Shown rendered by the web app; never rendered as raw HTML. */
+  @Prop({ trim: true, maxlength: 5000 })
+  description?: string;
+
   @Prop({ type: ProductStock, default: () => ({ qtyOnHand: 0 }) })
   stock!: ProductStock;
-
-  @Prop({ type: ProductImage })
-  image?: ProductImage;
 
   @Prop({ default: true })
   isActive!: boolean;

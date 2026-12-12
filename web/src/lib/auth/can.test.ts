@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { can, manageableTypes, type Action } from "./can";
 
-const ACTIONS: Action[] = ["customer.delete", "product.delete", "invoice.cancel", "invoice.ewayBillRemove", "settings.edit", "users.manage", "users.manageSuperAdmin"];
+const ACTIONS: Action[] = ["customer.delete", "product.delete", "invoice.cancel", "invoice.ewayBillRemove", "report.audit", "settings.edit", "users.manage", "users.manageSuperAdmin"];
 
 describe("can", () => {
   it("a user (type 3) can do none of the restricted things", () => {

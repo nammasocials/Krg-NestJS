@@ -17,13 +17,32 @@ namespace NSInvoiceManager
     static class Cfg
     {
         public static readonly string AppDir = AppDomain.CurrentDomain.BaseDirectory.TrimEnd('\\');
-        public static readonly string DataDir = Path.Combine(AppDir, "data");
+        // Next to the program when that folder can be written to; otherwise (for example installed under
+        // Program Files) in the user's own application-data folder.
+        public static readonly string DataDir = PickDataDir();
         public static readonly string ApiDir = Path.Combine(Path.Combine(AppDir, "app"), "api");
         public static readonly string WebDir = Path.Combine(Path.Combine(AppDir, "app"), "web");
         public static readonly string LogDir = Path.Combine(DataDir, "logs");
         public static readonly string LicenseFile = Path.Combine(DataDir, "license.lic");
         static readonly string IniFile = Path.Combine(DataDir, "settings.ini");
         static readonly Dictionary<string, string> Values = new Dictionary<string, string>();
+
+        static string PickDataDir()
+        {
+            string beside = Path.Combine(AppDir, "data");
+            try
+            {
+                Directory.CreateDirectory(beside);
+                string probe = Path.Combine(beside, ".write-test");
+                File.WriteAllText(probe, "x");
+                File.Delete(probe);
+                return beside;
+            }
+            catch (Exception)
+            {
+                return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "NSInvoiceManager\\data");
+            }
+        }
 
         public const int ApiPort = 5000;
 

@@ -1,3 +1,4 @@
+import { getPack, packShort } from "@/lib/pack-config";
 import type { GstRate, UnitCode } from "./product.types";
 
 export { formatDate } from "@/features/customers/format";
@@ -15,12 +16,14 @@ export function formatRupees(paise: number): string {
   return `${sign}₹${RUPEES.format(rupees).replace(/\.00$/, "")}.${String(rest).padStart(2, "0")}`;
 }
 
-export const UNIT_LABELS: Readonly<Record<UnitCode, { name: string; short: string }>> = {
-  PIECE: { name: "Piece", short: "pc" },
-  PACK: { name: "Pack (10 pieces)", short: "pk" },
-};
+/** "Piece" or "Pack (10 pieces)": the set name and size come from Site & business. */
+export function unitName(unit: UnitCode): string {
+  if (unit === "PIECE") return "Piece";
+  const { name, size } = getPack();
+  return unit === "PACK" ? `${name} (${size} pieces)` : unit;
+}
 
-export const unitName = (unit: UnitCode): string => UNIT_LABELS[unit]?.name ?? unit;
+export const unitShort = (unit: UnitCode | string): string => (unit === "PIECE" ? "pc" : unit === "PACK" ? packShort(getPack().name) : unit);
 
 /** 0.25 becomes "0.25%", 18 becomes "18%". */
 export const formatGstRate = (rate: GstRate | number): string => `${rate}%`;

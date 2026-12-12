@@ -10,6 +10,7 @@ import { CancelInvoiceDto } from "./dto/cancel-invoice.dto";
 import { CreateInvoiceDto } from "./dto/create-invoice.dto";
 import { UpdateInvoiceDto } from "./dto/update-invoice.dto";
 import { ListInvoicesQuery } from "./dto/list-invoices.query";
+import { InvoicePdfService } from "./invoice-pdf.service";
 import { EwayBillService } from "./eway-bill.service";
 import { InvoicesService } from "./invoices.service";
 
@@ -21,6 +22,7 @@ export class InvoicesController {
   constructor(
     private readonly invoices: InvoicesService,
     private readonly eway: EwayBillService,
+    private readonly pdf: InvoicePdfService,
   ) {}
 
   @Post()
@@ -39,6 +41,20 @@ export class InvoicesController {
   @Get(":id")
   async get(@Param("id", ParseObjectIdPipe) id: string) {
     return (await this.invoices.get(id)).toJSON();
+  }
+
+  @Get(":id/pdf")
+  @ApiOkResponse({ description: "The invoice as a PDF file (attachment)." })
+  async getPdf(@Param("id", ParseObjectIdPipe) id: string, @Res({ passthrough: true }) res: Response) {
+    const { buffer, fileName } = await this.pdf.render(id);
+    res.set({
+      "Content-Type": "application/pdf",
+      "Content-Disposition": `attachment; filename="${fileName}"`,
+      "Content-Length": String(buffer.length),
+      "Cache-Control": "private, no-store",
+      "X-Content-Type-Options": "nosniff",
+    });
+    return new StreamableFile(buffer);
   }
 
   @Patch(":id")

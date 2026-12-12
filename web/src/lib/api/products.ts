@@ -1,5 +1,6 @@
 import type {
   Product,
+  ProductImageInfo,
   ProductInput,
   ProductPage,
   ProductUpdate,
@@ -29,14 +30,22 @@ export function createProductsApi(client: Pick<ApiClient, "request" | "requestBl
     listMovements: (id: string, search = "", init?: { signal?: AbortSignal }) =>
       client.request<StockMovementPage>(`${BASE}/${id}/stock-movements${search}`, init),
     remove: (id: string) => client.request<void>(`${BASE}/${id}`, { method: "DELETE" }),
-    uploadImage: (id: string, file: Blob) => {
+    /** The product's images in order; the first is the cover. */
+    listImages: (id: string) => client.request<ProductImageInfo[]>(`${BASE}/${id}/images`),
+    /** Adds one image at the end; answers with the new list. */
+    addImage: (id: string, file: Blob) => {
       const form = new FormData();
       form.append("file", file);
-      return client.request<unknown>(`${BASE}/${id}/image`, { method: "PUT", body: form });
+      return client.request<ProductImageInfo[]>(`${BASE}/${id}/images`, { method: "POST", body: form });
     },
-    /** The product image, or an ApiError with status 404 when there is none. */
-    getImageBlob: (id: string) => client.requestBlob(`${BASE}/${id}/image`),
-    removeImage: (id: string) => client.request<void>(`${BASE}/${id}/image`, { method: "DELETE" }),
+    /** One image's bytes, or an ApiError with status 404. */
+    getImageBlob: (id: string, imageId: string) => client.requestBlob(`${BASE}/${id}/images/${imageId}`),
+    /** The cover image's bytes, or an ApiError with status 404 when the product has none. */
+    getCoverBlob: (id: string) => client.requestBlob(`${BASE}/${id}/image`),
+    removeImage: (id: string, imageId: string) => client.request<void>(`${BASE}/${id}/images/${imageId}`, { method: "DELETE" }),
+    /** `ids` is every image id of the product in the new order. */
+    reorderImages: (id: string, ids: string[]) =>
+      client.request<ProductImageInfo[]>(`${BASE}/${id}/images/order`, { method: "PUT", body: { ids } }),
   };
 }
 

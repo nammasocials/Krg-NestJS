@@ -17,6 +17,7 @@ import type { Model } from "mongoose";
 import request from "supertest";
 import { AppModule } from "../app.module";
 import { configureApp } from "../app.setup";
+import { ProductImage } from "./product-image.schema";
 import { Product } from "./product.schema";
 
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -36,6 +37,7 @@ const seed = (products: Model<Product>, n: number) =>
 describe("GET /products (mock database)", () => {
   let app: INestApplication;
   let products: Model<Product>;
+  let images: Model<ProductImage>;
   let token: string;
 
   const get = (query = "", auth: string | null = token) => {
@@ -50,6 +52,7 @@ describe("GET /products (mock database)", () => {
     configureApp(app);
     await app.init();
     products = app.get<Model<Product>>(getModelToken(Product.name));
+    images = app.get<Model<ProductImage>>(getModelToken(ProductImage.name));
     await products.init();
     const res = await request(app.getHttpServer())
       .post("/api/v1/auth/login")
@@ -64,6 +67,7 @@ describe("GET /products (mock database)", () => {
 
   afterEach(async () => {
     await products.deleteMany({});
+    await images.deleteMany({});
   });
 
   it("requires sign-in", async () => {
@@ -85,7 +89,8 @@ describe("GET /products (mock database)", () => {
 
   it("returns list fields only, with hasImage instead of image data", async () => {
     await seed(products, 2);
-    await products.updateOne({ name: "Product 01" }, { image: { fileId: "f1", mime: "image/png", size: 10 } });
+    const withImage = await products.findOne({ name: "Product 01" });
+    await images.create({ productId: withImage?._id, fileId: withImage?._id, mime: "image/png", size: 10, sortOrder: 0 });
     await products.updateOne({ name: "Product 02" }, { "stock.qtyOnHand": 7, isActive: false });
     const res = await get("?sort=name").expect(200);
     const [first, second] = res.body.data.items;

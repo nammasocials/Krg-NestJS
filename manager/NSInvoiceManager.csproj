@@ -2,8 +2,11 @@
 
   <!-- NS Invoice Manager: Windows control panel for the invoice system.
        .NET Framework 4.8 is built into Windows 10/11, so the exe runs with nothing extra installed.
+       The built web apps live in manager\app (made by scripts\prepare-app.ps1); every build and publish copies
+       that folder next to NSInvoiceManager.exe, which is where the manager looks for it.
        Build:    dotnet build manager -c Release
-       Publish:  dotnet publish manager -c Release -o <folder>    (NSInvoiceManager.exe is in that folder) -->
+       Publish:  dotnet publish manager -c Release -o <folder>
+       Installer (MSI): scripts\build-installer.ps1 -->
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net48</TargetFramework>
@@ -19,6 +22,14 @@
     <Deterministic>true</Deterministic>
     <DebugType>none</DebugType>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <ApplicationIcon Condition="Exists('app.ico')">app.ico</ApplicationIcon>
   </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Remove="app\**;.app-raw\**" />
+    <EmbeddedResource Remove="app\**;.app-raw\**" />
+    <None Remove="app\**;.app-raw\**" />
+    <Content Include="app\**" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 
 </Project>

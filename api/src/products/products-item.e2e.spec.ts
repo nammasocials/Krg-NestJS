@@ -91,11 +91,21 @@ describe("GET/PATCH/DELETE /products/:id (mock database)", () => {
       expect(res.body.data._id).toBeUndefined();
     });
 
-    it("includes the image info when there is one", async () => {
+    it("includes the description when there is one", async () => {
       const { id } = await create();
-      await products.updateOne({ _id: id }, { image: { fileId: "f1", mime: "image/png", size: 10 } });
+      await api("patch", `/${id}`).send({ description: "- 50 kg\n- Woven" }).expect(200);
       const res = await api("get", `/${id}`).expect(200);
-      expect(res.body.data.image).toMatchObject({ fileId: "f1", mime: "image/png", size: 10 });
+      expect(res.body.data.description).toBe("- 50 kg\n- Woven");
+    });
+
+    it("trims the description, clears it with empty text, and rejects more than 5000 characters", async () => {
+      const { id } = await create();
+      let res = await api("patch", `/${id}`).send({ description: "  - a  " }).expect(200);
+      expect(res.body.data.description).toBe("- a");
+      res = await api("patch", `/${id}`).send({ description: "" }).expect(200);
+      expect(res.body.data.description).toBe("");
+      await api("patch", `/${id}`).send({ description: "x".repeat(5001) }).expect(400);
+      await api("patch", `/${id}`).send({ description: 5 }).expect(400);
     });
 
     it("returns an inactive product too", async () => {
@@ -173,13 +183,12 @@ describe("GET/PATCH/DELETE /products/:id (mock database)", () => {
       await api("patch", `/${id}`).send({ name: "Old Name" }).expect(200);
     });
 
-    it("does not touch the stock or the image", async () => {
+    it("does not touch the stock", async () => {
       const { id } = await create();
-      await products.updateOne({ _id: id }, { "stock.qtyOnHand": 12, image: { fileId: "f1", mime: "image/png", size: 10 } });
+      await products.updateOne({ _id: id }, { "stock.qtyOnHand": 12 });
       await api("patch", `/${id}`).send({ unitPrice: 100 }).expect(200);
       const row = await products.findById(id).lean();
       expect(row?.stock.qtyOnHand).toBe(12);
-      expect(row?.image?.fileId).toBe("f1");
     });
 
     it("400s for an empty body", async () => {

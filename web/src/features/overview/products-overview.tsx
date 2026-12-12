@@ -5,7 +5,7 @@ import { useMemo } from "react";
 import { createOverviewApi } from "@/lib/api/overview";
 import { useAuth } from "@/lib/auth/use-auth";
 import { formatDate } from "../customers/format";
-import { UNIT_LABELS } from "../products/format";
+import { unitShort } from "../products/format";
 import { OverviewFrame, Panel, Tile, useOverview } from "./overview-parts";
 
 export function ProductsOverviewPage() {
@@ -21,7 +21,7 @@ export function ProductsOverviewPage() {
             <Tile label="Products" value={String(d.total)} hint={`${d.active} active · ${d.inactive} inactive`} />
             <Tile label="Low stock" value={String(d.lowStock)} hint={`${d.lowStockThreshold} pieces or fewer`} tone={d.lowStock > 0 ? "warn" : undefined} />
             <Tile label="Out of stock" value={String(d.outOfStock)} tone={d.outOfStock > 0 ? "warn" : undefined} />
-            <Tile label="Units" value={d.byUnit.map((u) => `${u.count} ${UNIT_LABELS[u.unit as "PIECE" | "PACK"]?.short ?? u.unit}`).join(" · ") || "0"} />
+            <Tile label="Units" value={d.byUnit.map((u) => `${u.count} ${unitShort(u.unit)}`).join(" · ") || "0"} />
           </div>
           <div className="grid gap-4 md:grid-cols-2">
             <Panel title="Running low" empty="Nothing is running low.">
